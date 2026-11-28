@@ -5,5 +5,12 @@
     "summary": "Tune a resonant Tesla coil until streamers fly, drive the Wardenclyffe tower across frequencies to see why wireless power failed, and load a three-phase induction motor to watch slip and torque in 3D.",
     "category": "Electricity & Magnetism",
     "date": "2026-11-27"
+  },
+  {
+    "slug": "lab-3d",
+    "title": "3D Laboratory",
+    "summary": "Tour a 3D lab with six working instruments: run an FDM printer, focus a microscope down to its diffraction limit, program a robot arm with inverse kinematics, separate blood in a centrifuge, trigger an oscilloscope and record a hologram's interference fringes.",
+    "category": "Engineering & Lab Instruments",
+    "date": "2026-11-27"
   }
 ]

@@ -1,0 +1,905 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>3D Laboratory · Interactive Lab Demos</title>
+<meta name="description" content="Walk a 3D laboratory: run an FDM printer, focus a microscope, program a robot arm, spin a centrifuge, probe an oscilloscope and record a hologram.">
+<style>
+:root{--bg:#0d1117;--card:#161b22;--card2:#1c232c;--line:#30363d;--fg:#e6edf3;--mut:#9da7b3;--acc:#58a6ff;--ok:#3fb950;--warn:#d29922;--bad:#f85149;--vio:#b9a7ff}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font:14px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+a{color:var(--acc)}
+.app{display:grid;grid-template-rows:auto 1fr;height:100dvh}
+header{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:10px 16px;border-bottom:1px solid var(--line)}
+header .back{font-size:13px;text-decoration:none;color:var(--mut);white-space:nowrap}
+header .back:hover{color:var(--acc)}
+header h1{font-size:16px;margin:0;font-weight:650}
+header h1 span{color:var(--mut);font-weight:400}
+.body{display:grid;grid-template-columns:1fr 380px;min-height:0}
+.stage{position:relative;min-height:0;overflow:hidden}
+#gl{display:block;width:100%;height:100%;touch-action:none}
+.hint{position:absolute;left:12px;bottom:12px;font-size:12px;color:var(--mut);background:#0d1117cc;border:1px solid var(--line);padding:5px 9px;border-radius:8px;pointer-events:none}
+.ov{position:absolute;right:12px;top:12px}
+aside{border-left:1px solid var(--line);overflow-y:auto;padding:14px 14px 28px;background:var(--card)}
+.picker{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:14px}
+.picker button{all:unset;cursor:pointer;text-align:center;font-size:12.5px;padding:8px 4px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--mut)}
+.picker button:hover{border-color:var(--acc);color:var(--fg)}
+.picker button.on{background:var(--card2);color:var(--fg);border-color:var(--acc)}
+.picker button:focus-visible,.btn:focus-visible,.seg button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.panel{display:none}.panel.on{display:block}
+h2{font-size:15px;margin:0 0 4px}
+.sub{color:var(--mut);font-size:12.5px;margin:0 0 10px}
+.ctl{margin:9px 0}
+.ctl label{display:flex;justify-content:space-between;gap:8px;font-size:12.5px;color:var(--mut);margin-bottom:2px}
+.ctl label output{color:var(--fg);font-variant-numeric:tabular-nums;text-align:right}
+input[type=range]{width:100%;accent-color:var(--acc);height:22px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin:9px 0;align-items:center}
+.btn{all:unset;cursor:pointer;font-size:12.5px;padding:6px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card2);color:var(--fg)}
+.btn:hover{border-color:var(--acc)}
+.btn.on{border-color:var(--ok);color:var(--ok)}
+.btn.ov{position:absolute;right:12px;top:12px;background:#0d1117cc}
+.seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;flex-wrap:wrap}
+.seg button{all:unset;cursor:pointer;padding:5px 10px;font-size:12.5px;color:var(--mut)}
+.seg button.on{background:var(--card2);color:var(--fg)}
+.readout{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:10px 0}
+.readout div{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 8px}
+.readout small{display:block;color:var(--mut);font-size:11px}
+.readout span{font-variant-numeric:tabular-nums;font-size:14px;font-weight:600}
+.status{font-size:12.5px;padding:7px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);margin:8px 0}
+.status.ok{border-color:#3fb95066;color:var(--ok)}.status.warn{border-color:#d2992266;color:var(--warn)}.status.bad{border-color:#f8514966;color:var(--bad)}
+canvas.view{width:100%;display:block;background:#0a0e13;border:1px solid var(--line);border-radius:8px;margin-top:6px;touch-action:none}
+canvas.sq{aspect-ratio:1/1}canvas.wide{aspect-ratio:4/3}canvas.short{aspect-ratio:2/1}
+.cap{font-size:11.5px;color:var(--mut);margin-top:4px}
+details{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}
+summary{cursor:pointer;font-weight:600;font-size:13px}
+details p,details li{color:var(--mut);font-size:12.5px}
+details ul{padding-left:18px;margin:6px 0}
+.note{margin-top:14px;font-size:12px;color:var(--mut);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+@media (max-width:880px){
+  .app{height:auto;min-height:100dvh}
+  .body{grid-template-columns:1fr}
+  .stage{height:52vh;min-height:300px}
+  aside{border-left:0;border-top:1px solid var(--line);overflow:visible}
+  .hint{display:none}
+}
+</style>
+<script type="importmap">
+{"imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+}}
+</script>
+</head>
+<body>
+<div class="app">
+<header>
+  <a class="back" href="../../">&larr; Back to all demos</a>
+  <h1>3D Laboratory <span>· six working instruments</span></h1>
+</header>
+<div class="body">
+  <div class="stage">
+    <canvas id="gl" aria-label="3D laboratory scene"></canvas>
+    <button class="btn ov" id="overview">Overview</button>
+    <div class="hint">Click an instrument to visit it · drag to orbit · pinch / scroll to zoom</div>
+  </div>
+  <aside>
+    <nav class="picker" aria-label="Instruments">
+      <button data-st="printer" class="on">3D printer</button>
+      <button data-st="micro">Microscope</button>
+      <button data-st="arm">Robot arm</button>
+      <button data-st="cent">Centrifuge</button>
+      <button data-st="scope">Oscilloscope</button>
+      <button data-st="holo">Hologram</button>
+    </nav>
+
+    <!-- PRINTER -->
+    <section class="panel on" id="p-printer">
+      <h2>FDM 3D printer</h2>
+      <p class="sub">A hot nozzle lays down a 0.45 mm bead of molten plastic, one layer at a time. Thinner layers look smoother but take longer; faster moves need the hot-end to melt more plastic per second.</p>
+      <div class="row"><div class="seg" id="shape"><button data-s="vase" class="on">Vase</button><button data-s="cyl">Cylinder</button><button data-s="cone">Bowl</button></div></div>
+      <div class="ctl"><label>Layer height <output id="o-lh"></output></label><input type="range" id="lh" min="0.08" max="0.32" step="0.01" value="0.2"></div>
+      <div class="ctl"><label>Print speed <output id="o-ps"></output></label><input type="range" id="ps" min="20" max="200" step="1" value="60"></div>
+      <div class="ctl"><label>Time-lapse <output id="o-tl"></output></label><input type="range" id="tl" min="1" max="400" step="1" value="120"></div>
+      <div class="row"><button class="btn on" id="prRun">Pause</button><button class="btn" id="prReset">Restart print</button></div>
+      <div class="readout">
+        <div><small>Layer</small><span id="r-layer"></span></div>
+        <div><small>Progress</small><span id="r-prog"></span></div>
+        <div><small>Volumetric flow</small><span id="r-flow"></span></div>
+        <div><small>Est. print time</small><span id="r-ptime"></span></div>
+        <div><small>Filament used</small><span id="r-fil"></span></div>
+        <div><small>Elapsed (print time)</small><span id="r-pel"></span></div>
+      </div>
+      <div class="status" id="prStatus"></div>
+      <details open><summary>The science</summary>
+        <ul>
+          <li>Volumetric flow \(Q = w\,h\,v\) (bead width × layer height × speed). A typical brass hot-end melts about 12–15 mm³/s of PLA; ask for more and the extruder skips, leaving gaps.</li>
+          <li>The 60 mm part has \(N = H/h\) layers. Each layer is two perimeter loops of length \(2\pi r(z)\), so print time is \(\sum 2\cdot 2\pi r/v\) plus a short layer change.</li>
+          <li>Filament length \(= V/(\pi\,(0.875\text{ mm})^2)\) for 1.75 mm filament.</li>
+        </ul>
+      </details>
+    </section>
+
+    <!-- MICROSCOPE -->
+    <section class="panel" id="p-micro">
+      <h2>Compound light microscope</h2>
+      <p class="sub">Choose an objective and focus. Drag the eyepiece view to move the slide. Magnification is cheap; resolution is set by the objective's numerical aperture.</p>
+      <div class="row"><div class="seg" id="sample"><button data-x="onion" class="on">Onion skin</button><button data-x="blood">Blood smear</button><button data-x="bact">Bacteria</button></div></div>
+      <div class="row"><div class="seg" id="obj"><button data-o="0" class="on">4×</button><button data-o="1">10×</button><button data-o="2">40×</button><button data-o="3">100× oil</button></div></div>
+      <div class="ctl"><label>Coarse focus <output id="o-cf"></output></label><input type="range" id="cf" min="-150" max="150" step="1" value="60"></div>
+      <div class="ctl"><label>Fine focus <output id="o-ff"></output></label><input type="range" id="ff" min="-5" max="5" step="0.05" value="0"></div>
+      <div class="ctl"><label>Illumination wavelength <output id="o-lam"></output></label><input type="range" id="lam" min="400" max="700" step="5" value="550"></div>
+      <canvas class="view sq" id="eye" aria-label="Eyepiece view, drag to move the slide"></canvas>
+      <div class="readout">
+        <div><small>Total magnification</small><span id="r-mag"></span></div>
+        <div><small>Field of view</small><span id="r-fov"></span></div>
+        <div><small>Resolution (Rayleigh)</small><span id="r-res"></span></div>
+        <div><small>Depth of field</small><span id="r-dof"></span></div>
+      </div>
+      <div class="status" id="miStatus"></div>
+      <details open><summary>The science</summary>
+        <ul>
+          <li>Total magnification = objective × 10× eyepiece. Field of view = field number (20 mm) / objective.</li>
+          <li>Smallest resolvable detail (Rayleigh): \(d = 0.61\,\lambda/\mathrm{NA}\). NA = 0.10, 0.25, 0.65, 1.25 for these objectives; oil (n = 1.515) lets the 100× exceed NA 1.</li>
+          <li>Depth of field \(\approx \lambda n/\mathrm{NA}^2\): under a micrometre at 100×, which is why the fine-focus knob exists. Out-of-focus blur grows as \(\approx 2\,\mathrm{NA}\,\Delta z\).</li>
+          <li>Sizes: onion cells ≈ 300 × 70 µm, red blood cells 7.5 µm, rod bacteria ≈ 2 × 0.7 µm.</li>
+        </ul>
+      </details>
+    </section>
+
+    <!-- ROBOT ARM -->
+    <section class="panel" id="p-arm">
+      <h2>Robot arm (inverse kinematics)</h2>
+      <p class="sub">Drag the target in the side view and turn the base. The controller solves the joint angles analytically, keeps the gripper pointing down, and moves each joint at a limited speed.</p>
+      <canvas class="view short" id="pad" aria-label="Side view of the arm, drag the target"></canvas>
+      <div class="cap">Side view in the arm's plane: drag the orange target. The dashed arc is the reach limit.</div>
+      <div class="ctl"><label>Base rotation <output id="o-yaw"></output></label><input type="range" id="yaw" min="-170" max="170" step="1" value="0"></div>
+      <div class="ctl"><label>Joint speed limit <output id="o-js"></output></label><input type="range" id="js" min="20" max="360" step="5" value="120"></div>
+      <div class="row"><div class="seg" id="elbow"><button data-e="1" class="on">Elbow up</button><button data-e="-1">Elbow down</button></div><button class="btn" id="grip">Close gripper</button><button class="btn" id="pick">Run pick &amp; place</button></div>
+      <div class="readout">
+        <div><small>Shoulder θ₁</small><span id="r-t1"></span></div>
+        <div><small>Elbow θ₂</small><span id="r-t2"></span></div>
+        <div><small>Wrist θ₃</small><span id="r-t3"></span></div>
+        <div><small>Reach</small><span id="r-reach"></span></div>
+      </div>
+      <div class="status" id="armStatus"></div>
+      <details open><summary>The science</summary>
+        <ul>
+          <li>Two links \(L_1 = 0.35\) m and \(L_2 = 0.30\) m reach a wrist point at distance \(d\). Law of cosines: \(\cos\theta_2 = (d^2 - L_1^2 - L_2^2)/(2L_1L_2)\).</li>
+          <li>Shoulder: \(\theta_1 = \operatorname{atan2}(z, r) \pm \operatorname{atan2}(L_2\sin\theta_2,\ L_1 + L_2\cos\theta_2)\); the sign picks elbow-up or elbow-down, two valid solutions for the same point.</li>
+          <li>Wrist: \(\theta_3 = -90° - (\theta_1 - \theta_2)\) keeps the gripper vertical. Targets beyond \(L_1 + L_2\) are unreachable and get clamped.</li>
+        </ul>
+      </details>
+    </section>
+
+    <!-- CENTRIFUGE -->
+    <section class="panel" id="p-cent">
+      <h2>Benchtop centrifuge</h2>
+      <p class="sub">Spin whole blood and watch it separate into red cells, a thin white "buffy coat" and plasma. Relative centrifugal force grows with the square of the speed.</p>
+      <div class="ctl"><label>Speed setpoint <output id="o-rpm"></output></label><input type="range" id="rpm" min="0" max="15000" step="100" value="3500"></div>
+      <div class="ctl"><label>Rotor radius <output id="o-rad"></output></label><input type="range" id="rad" min="5" max="15" step="0.5" value="10"></div>
+      <div class="ctl"><label>Time warp <output id="o-tw"></output></label><input type="range" id="tw" min="1" max="60" step="1" value="20"></div>
+      <div class="row"><button class="btn on" id="cRun">Running</button><button class="btn" id="cImb">Balanced rotor</button><button class="btn" id="cReset">New sample</button></div>
+      <canvas class="view short" id="tubes" aria-label="Sample tubes"></canvas>
+      <div class="readout">
+        <div><small>Actual speed</small><span id="r-crpm"></span></div>
+        <div><small>RCF</small><span id="r-rcf"></span></div>
+        <div><small>Tip speed</small><span id="r-tip"></span></div>
+        <div><small>Spin time</small><span id="r-ct"></span></div>
+      </div>
+      <div class="status" id="cStatus"></div>
+      <details open><summary>The science</summary>
+        <ul>
+          <li>\(\mathrm{RCF} = \omega^2 r/g = 1.118\times10^{-5}\, r_{cm}\, n_{rpm}^2\).</li>
+          <li>Each cell type sinks at its Stokes velocity \(v = \frac{2}{9}\frac{\Delta\rho\, a^2}{\mu}\,g\cdot\mathrm{RCF}\), slowed by crowding (Richardson–Zaki) by \((1-\phi)^{4.65}\) with hematocrit φ = 0.45.</li>
+          <li>Red cells (a ≈ 2.8 µm, Δρ = 75 kg/m³) and white cells (a ≈ 4 µm, Δρ = 45) settle in minutes at ~1000 g; platelets (a ≈ 1 µm, Δρ = 15) are about 40× slower, so they stay in the plasma.</li>
+          <li>An unbalanced rotor puts a large rotating force on the bearings; real centrifuges detect the wobble and shut down.</li>
+        </ul>
+      </details>
+    </section>
+
+    <!-- OSCILLOSCOPE -->
+    <section class="panel" id="p-scope">
+      <h2>Oscilloscope + function generator</h2>
+      <p class="sub">The trigger makes a repeating wave stand still by starting each sweep at the same point on the waveform. Switch to X–Y mode for Lissajous figures.</p>
+      <canvas class="view wide" id="scr" aria-label="Oscilloscope screen"></canvas>
+      <div class="row"><div class="seg" id="wave"><button data-w="sine" class="on">Sine</button><button data-w="square">Square</button><button data-w="tri">Triangle</button><button data-w="saw">Sawtooth</button></div></div>
+      <div class="ctl"><label>Frequency <output id="o-sf"></output></label><input type="range" id="sf" min="1" max="5" step="0.005" value="3"></div>
+      <div class="ctl"><label>Amplitude (peak) <output id="o-amp"></output></label><input type="range" id="amp" min="0.1" max="5" step="0.05" value="2"></div>
+      <div class="ctl"><label>DC offset <output id="o-dc"></output></label><input type="range" id="dc" min="-2" max="2" step="0.05" value="0"></div>
+      <div class="ctl"><label>Time / div <output id="o-tb"></output></label><input type="range" id="tb" min="0" max="12" step="1" value="6"></div>
+      <div class="ctl"><label>Volts / div <output id="o-vd"></output></label><input type="range" id="vd" min="0" max="5" step="1" value="3"></div>
+      <div class="ctl"><label>Trigger level <output id="o-trg"></output></label><input type="range" id="trg" min="-5" max="5" step="0.05" value="0"></div>
+      <div class="row"><button class="btn on" id="trgOn">Trigger: ON</button><button class="btn" id="noise">Noise: OFF</button><div class="seg" id="mode"><button data-m="yt" class="on">Y–T</button><button data-m="xy">X–Y</button></div></div>
+      <div class="ctl" id="xyCtl" hidden><label>X–Y: CH2 ratio · phase <output id="o-ph"></output></label>
+        <div class="row" style="margin:4px 0"><div class="seg" id="ratio"><button data-r="1" class="on">1:1</button><button data-r="2">1:2</button><button data-r="1.5">2:3</button><button data-r="1.3333333">3:4</button></div></div>
+        <input type="range" id="ph" min="0" max="180" step="1" value="90"></div>
+      <div class="readout">
+        <div><small>Vpp</small><span id="r-vpp"></span></div>
+        <div><small>Vrms</small><span id="r-vrms"></span></div>
+        <div><small>Period</small><span id="r-per"></span></div>
+        <div><small>Cycles on screen</small><span id="r-cyc"></span></div>
+      </div>
+      <div class="status" id="sStatus"></div>
+      <details open><summary>The science</summary>
+        <ul>
+          <li>The screen is 10 horizontal divisions of the time base and 8 vertical divisions of the volts-per-division setting.</li>
+          <li>RMS of the AC part: sine \(A/\sqrt2\), square \(A\), triangle and sawtooth \(A/\sqrt3\); with a DC offset, \(V_{rms} = \sqrt{V_{ac}^2 + V_{dc}^2}\).</li>
+          <li>Triggering: each sweep starts where the signal crosses the trigger level going upward. If the level is outside the signal range the scope free-runs and the trace drifts.</li>
+          <li>X–Y mode plots CH1 against CH2. Frequency ratio \(a:b\) with phase φ traces a Lissajous curve; a 1:1 ratio at 90° is a circle.</li>
+        </ul>
+      </details>
+    </section>
+
+    <!-- HOLOGRAM -->
+    <section class="panel" id="p-holo">
+      <h2>Recording a hologram</h2>
+      <p class="sub">A laser is split into a reference beam and an object beam. Where they meet on the plate they interfere, and the plate records the fringes. Lit again by the reference beam, the fringes rebuild the object's light.</p>
+      <canvas class="view sq" id="fringe" aria-label="Interference pattern on the plate"></canvas>
+      <div class="cap">Microscopic close-up of the plate: the reference beam's straight fringes curved by the object point's zone pattern.</div>
+      <div class="row"><div class="seg" id="laser"><button data-l="405">405 nm</button><button data-l="532">532 nm</button><button data-l="633" class="on">633 nm HeNe</button></div></div>
+      <div class="ctl"><label>Reference beam angle <output id="o-ang"></output></label><input type="range" id="ang" min="0" max="60" step="0.5" value="8"></div>
+      <div class="ctl"><label>Object distance <output id="o-z0"></output></label><input type="range" id="z0" min="0.2" max="20" step="0.1" value="2"></div>
+      <div class="ctl"><label>Object / reference beam ratio <output id="o-br"></output></label><input type="range" id="br" min="0.05" max="1" step="0.01" value="0.5"></div>
+      <div class="ctl"><label>Plate view width <output id="o-zw"></output></label><input type="range" id="zw" min="20" max="400" step="1" value="120"></div>
+      <div class="ctl"><label>Table vibration (path jitter) <output id="o-vib"></output></label><input type="range" id="vib" min="0" max="300" step="1" value="20"></div>
+      <div class="readout">
+        <div><small>Carrier fringe spacing</small><span id="r-lsp"></span></div>
+        <div><small>Plate resolution needed</small><span id="r-lpm"></span></div>
+        <div><small>Fringe contrast</small><span id="r-con"></span></div>
+        <div><small>1st Fresnel zone</small><span id="r-fz"></span></div>
+      </div>
+      <div class="status" id="hStatus"></div>
+      <details open><summary>The science</summary>
+        <ul>
+          <li>Recorded intensity \(I = |R + O|^2 = |R|^2 + |O|^2 + 2|R||O|\cos(\phi_R - \phi_O)\). The cosine term stores the object's phase as fringes.</li>
+          <li>A tilted plane reference at angle θ gives fringes spaced \(\Lambda = \lambda/\sin\theta\); a point object at distance z adds circular zones with radii \(\sqrt{n\lambda z}\).</li>
+          <li>Contrast \(V = 2\sqrt{\beta}/(1+\beta)\) for intensity ratio β, times a vibration penalty \(e^{-2(2\pi\delta/\lambda)^2}\): a path wobble of λ/8 during exposure washes the hologram out, so holography tables float on air.</li>
+        </ul>
+      </details>
+    </section>
+
+    <div class="note">Simplified, educational models. Real lab instruments have their own safety rules: lasers above Class 2 need eye protection, and centrifuges must be balanced and lid-locked.</div>
+  </aside>
+</div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+const $ = id => document.getElementById(id);
+const clamp = (x,a,b) => Math.min(b, Math.max(a, x));
+const setStatus = (el, cls, txt) => { el.className = 'status ' + cls; el.textContent = txt; };
+const fmtT = s => { s = Math.max(0, s); const h = Math.floor(s/3600), m = Math.floor(s%3600/60), x = Math.floor(s%60); return h ? `${h} h ${m} min` : m ? `${m} min ${String(x).padStart(2,'0')} s` : `${x} s`; };
+function segSel(id, cb){ const el = $(id); el.querySelectorAll('button').forEach(b => b.addEventListener('click', () => { el.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); cb(b); })); }
+function fitCanvas(c){ const r = c.getBoundingClientRect(), d = Math.min(devicePixelRatio, 2); const w = Math.max(10, Math.round(r.width*d)), h = Math.max(10, Math.round(r.height*d)); if (c.width !== w || c.height !== h){ c.width = w; c.height = h; } return {w, h, d}; }
+function lamRGB(nm){ let r=0,g=0,b=0;
+  if (nm<440){ r=-(nm-440)/40; b=1; } else if (nm<490){ g=(nm-440)/50; b=1; } else if (nm<510){ g=1; b=-(nm-510)/20; } else if (nm<580){ r=(nm-510)/70; g=1; } else if (nm<645){ r=1; g=-(nm-645)/65; } else r=1;
+  const f = nm<420 ? 0.3+0.7*(nm-380)/40 : nm>680 ? 0.3+0.7*(780-nm)/100 : 1; return [r*f, g*f, b*f]; }
+function hash(x, y, s){ let h = Math.imul(x|0, 374761393) ^ Math.imul(y|0, 668265263) ^ Math.imul(s|0, 2147483647); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
+
+/* ---------- renderer & room ---------- */
+const canvas = $('gl');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x0b0f14);
+scene.fog = new THREE.Fog(0x0b0f14, 14, 30);
+const camera = new THREE.PerspectiveCamera(45, 1, 0.02, 100);
+const controls = new OrbitControls(camera, canvas); controls.enableDamping = true; controls.maxDistance = 16; controls.minDistance = 0.4; controls.maxPolarAngle = Math.PI*0.49;
+scene.add(new THREE.HemisphereLight(0xc8d6ea, 0x302418, 1.1));
+const sun = new THREE.DirectionalLight(0xffffff, 1.5); sun.position.set(4, 8, 5); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, {left:-7,right:7,top:6,bottom:-6,near:1,far:20}); scene.add(sun);
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(16, 12), new THREE.MeshStandardMaterial({color:0x252c35, roughness:0.85}));
+floor.rotation.x = -Math.PI/2; floor.receiveShadow = true; scene.add(floor);
+const tiles = new THREE.GridHelper(16, 32, 0x252e38, 0x202831); tiles.position.y = 0.002; scene.add(tiles);
+const wallMat = new THREE.MeshStandardMaterial({color:0x151b22, roughness:0.95});
+const wall = new THREE.Mesh(new THREE.PlaneGeometry(16, 4), wallMat); wall.position.set(0, 2, -4); wall.receiveShadow = true; scene.add(wall);
+const wall2 = new THREE.Mesh(new THREE.PlaneGeometry(12, 4), wallMat); wall2.position.set(-6, 2, 0); wall2.rotation.y = Math.PI/2; scene.add(wall2);
+const stripe = new THREE.Mesh(new THREE.PlaneGeometry(16, 0.05), new THREE.MeshBasicMaterial({color:0x58a6ff})); stripe.position.set(0, 1.3, -3.99); scene.add(stripe);
+
+const M = {
+  metal: new THREE.MeshStandardMaterial({color:0xb7c0c9, metalness:0.9, roughness:0.3}),
+  dark: new THREE.MeshStandardMaterial({color:0x2a3139, metalness:0.4, roughness:0.6}),
+  white: new THREE.MeshStandardMaterial({color:0xdfe5ea, roughness:0.5}),
+  black: new THREE.MeshStandardMaterial({color:0x111418, roughness:0.6}),
+  bench: new THREE.MeshStandardMaterial({color:0x39424c, roughness:0.7}),
+  benchTop: new THREE.MeshStandardMaterial({color:0x3a434d, roughness:0.55})
+};
+function box(w,h,d,mat,x=0,y=0,z=0,parent){ const m = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), mat); m.position.set(x,y,z); m.castShadow = m.receiveShadow = true; parent && parent.add(m); return m; }
+function cyl(rt,rb,h,mat,x=0,y=0,z=0,parent,seg=32){ const m = new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,seg), mat); m.position.set(x,y,z); m.castShadow = m.receiveShadow = true; parent && parent.add(m); return m; }
+function label(text){ const c = document.createElement('canvas'); c.width = 512; c.height = 96; const g = c.getContext('2d');
+  g.fillStyle = 'rgba(13,17,23,0.85)'; g.strokeStyle = '#30363d'; g.lineWidth = 4; g.beginPath(); g.roundRect(4,4,504,88,20); g.fill(); g.stroke();
+  g.fillStyle = '#e6edf3'; g.font = '600 46px system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 256, 50);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const s = new THREE.Sprite(new THREE.SpriteMaterial({map:t, depthTest:false, transparent:true})); s.scale.set(1.0, 0.19, 1); s.renderOrder = 10; return s; }
+
+const BENCH_Y = 0.9;
+const stations = {};
+function makeStation(key, name, x, z, camOff, tgtY){
+  const g = new THREE.Group(); g.position.set(x, 0, z); scene.add(g);
+  box(1.7, 0.05, 0.9, M.benchTop, 0, BENCH_Y-0.025, 0, g);
+  for (const sx of [-0.78, 0.78]) for (const sz of [-0.38, 0.38]) box(0.05, BENCH_Y-0.05, 0.05, M.bench, sx, (BENCH_Y-0.05)/2, sz, g);
+  box(1.6, 0.03, 0.8, M.bench, 0, 0.25, 0, g);
+  const lamp = new THREE.PointLight(0xfff1dc, 2.2, 3.2, 1.6); lamp.position.set(0, 2.6, 0.2); g.add(lamp);
+  const shade = cyl(0.18, 0.25, 0.06, new THREE.MeshStandardMaterial({color:0x1c232c, emissive:0xfff1dc, emissiveIntensity:0.08}), 0, 2.7, 0.2, g);
+  const l = label(name); l.position.set(0, 2.05, 0); g.add(l);
+  const st = { key, group:g, label:l, cam: new THREE.Vector3(x+camOff[0], camOff[1], z+camOff[2]), tgt: new THREE.Vector3(x, tgtY, z) };
+  stations[key] = st; g.traverse(o => o.userData.station = key); return st;
+}
+const tag = (st) => st.group.traverse(o => o.userData.station = st.key);
+
+/* ---------- 1. 3D PRINTER ---------- */
+const pr = makeStation('printer', '3D printer', -3.2, -1.6, [0.85, 1.75, 1.45], 1.2);
+const P = { lh:0.2, v:60, warp:120, run:true, shape:'vase', layer:0, phi:0, elapsed:0, H:60, w:0.45, dirty:true };
+{
+  const g = pr.group, s = 0.55, y0 = BENCH_Y;
+  for (const sx of [-1,1]) for (const sz of [-1,1]) box(0.025, 0.62, 0.025, M.dark, sx*s/2, y0+0.31, sz*s/2, g);
+  for (const sz of [-1,1]) box(s, 0.03, 0.03, M.dark, 0, y0+0.62, sz*s/2, g);
+  for (const sx of [-1,1]) box(0.03, 0.03, s, M.dark, sx*s/2, y0+0.62, 0, g);
+  box(s, 0.05, s, M.dark, 0, y0+0.025, 0, g);
+  pr.gantryX = box(s, 0.025, 0.03, M.metal, 0, y0+0.58, 0, g);
+  pr.carriage = new THREE.Group(); g.add(pr.carriage);
+  box(0.07, 0.06, 0.06, M.black, 0, 0, 0, pr.carriage);
+  const noz = cyl(0.004, 0.012, 0.03, new THREE.MeshStandardMaterial({color:0xd9a441, metalness:0.9, roughness:0.3}), 0, -0.045, 0, pr.carriage, 16);
+  pr.tipGlow = new THREE.Mesh(new THREE.SphereGeometry(0.005, 10, 8), new THREE.MeshBasicMaterial({color:0xff7a2a})); pr.tipGlow.position.y = -0.062; pr.carriage.add(pr.tipGlow);
+  pr.bed = new THREE.Group(); g.add(pr.bed);
+  box(0.4, 0.008, 0.4, new THREE.MeshStandardMaterial({color:0x22262b, metalness:0.6, roughness:0.35}), 0, 0, 0, pr.bed);
+  for (const sx of [-1,1]) box(0.015, 0.015, 0.4, M.metal, sx*0.12, -0.012, 0, pr.bed);
+  const sc = document.createElement('canvas'); sc.width = 8; sc.height = 64; const sg = sc.getContext('2d');
+  sg.fillStyle = '#e8743b'; sg.fillRect(0,0,8,64); const gr = sg.createLinearGradient(0,0,0,64); gr.addColorStop(0,'rgba(0,0,0,0.35)'); gr.addColorStop(0.5,'rgba(255,255,255,0.12)'); gr.addColorStop(1,'rgba(0,0,0,0.35)'); sg.fillStyle = gr; sg.fillRect(0,0,8,64);
+  pr.layerTex = new THREE.CanvasTexture(sc); pr.layerTex.wrapT = THREE.RepeatWrapping; pr.layerTex.colorSpace = THREE.SRGBColorSpace;
+  pr.partMat = new THREE.MeshStandardMaterial({map:pr.layerTex, roughness:0.55, side:THREE.DoubleSide});
+  pr.part = new THREE.Mesh(new THREE.BufferGeometry(), pr.partMat); pr.part.castShadow = true; pr.bed.add(pr.part);
+  tag(pr);
+}
+const PRS = 0.0025; // scene metres per mm (2.5x real scale)
+function prR(z){ const H = P.H; return P.shape === 'vase' ? 16 + 7*Math.sin(Math.PI*z/H*1.25) - 4*(z/H)**2 : P.shape === 'cyl' ? 15 : 9 + 0.32*z; }
+function prLayers(){ return Math.round(P.H / P.lh); }
+function prTotals(){ const N = prLayers(); let t = 0, vol = 0; for (let i=0;i<N;i++){ const L = 2*2*Math.PI*prR((i+0.5)*P.lh); t += L/P.v + 0.6; vol += L*P.w*P.lh; } return {t, vol, len: vol/(Math.PI*0.875**2)}; }
+function prBuildPart(){
+  const top = Math.min(P.H, P.layer*P.lh); if (top <= 0){ pr.part.visible = false; return; }
+  pr.part.visible = true; const pts = []; const n = Math.max(2, Math.min(80, P.layer+1));
+  for (let i=0;i<=n;i++){ const z = top*i/n; pts.push(new THREE.Vector2(prR(z)*PRS, z*PRS)); }
+  pr.part.geometry.dispose(); pr.part.geometry = new THREE.LatheGeometry(pts, 64); pr.part.position.y = 0.004;
+  pr.layerTex.repeat.set(1, P.layer); pr.layerTex.needsUpdate = true;
+}
+function prStep(dt){
+  const N = prLayers();
+  if (P.run && P.layer < N){
+    let adv = P.v * dt * P.warp; // mm of nozzle travel
+    while (adv > 0 && P.layer < N){
+      const L = 2*2*Math.PI*prR((P.layer+0.5)*P.lh); const remain = (1 - P.phi/(4*Math.PI)) * L;
+      if (adv >= remain){ adv -= remain; P.elapsed += remain/P.v + 0.6; P.layer++; P.phi = 0; P.dirty = true; }
+      else { P.phi += adv/L*4*Math.PI; P.elapsed += adv/P.v; adv = 0; }
+    }
+  }
+  if (P.dirty){ prBuildPart(); P.dirty = false; }
+  const zc = Math.min(P.H, P.layer*P.lh);
+  pr.bed.position.set(0, BENCH_Y + 0.438 - zc*PRS - 0.004, 0);
+  const r = prR(zc)*PRS, done = P.layer >= N;
+  const a = done ? 0 : P.phi;
+  pr.carriage.position.set(done ? 0 : Math.cos(a)*r, BENCH_Y + 0.5, done ? 0 : Math.sin(a)*r);
+  pr.gantryX.position.z = pr.carriage.position.z;
+  pr.tipGlow.visible = P.run && !done;
+}
+function prUI(){
+  P.lh = +$('lh').value; P.v = +$('ps').value; P.warp = +$('tl').value;
+  $('o-lh').textContent = P.lh.toFixed(2)+' mm'; $('o-ps').textContent = P.v+' mm/s'; $('o-tl').textContent = P.warp+'×';
+  const N = prLayers(), T = prTotals(), Q = P.w*P.lh*P.v;
+  $('r-layer').textContent = Math.min(P.layer, N)+' / '+N;
+  $('r-prog').textContent = (Math.min(1, P.layer/N)*100).toFixed(0)+' %';
+  $('r-flow').textContent = Q.toFixed(1)+' mm³/s';
+  $('r-ptime').textContent = fmtT(T.t); $('r-fil').textContent = (T.len/1000).toFixed(2)+' m';
+  $('r-pel').textContent = fmtT(P.elapsed);
+  if (Q > 15) setStatus($('prStatus'),'bad','Hot-end cannot melt '+Q.toFixed(1)+' mm³/s (limit ≈ 15). Expect under-extrusion: slow down or use thinner layers.');
+  else if (P.layer >= N) setStatus($('prStatus'),'ok','Print complete. Change settings and restart to compare.');
+  else if (P.lh > 0.28) setStatus($('prStatus'),'warn','Layers above ~60 % of the 0.45 mm bead width bond poorly and look ridged.');
+  else setStatus($('prStatus'),'ok','Within hot-end capacity ('+(Q/15*100).toFixed(0)+' % of max flow).');
+}
+['lh','ps','tl'].forEach(id => $(id).addEventListener('input', () => { if (id === 'lh'){ const frac = P.layer/Math.max(1,prLayers()); P.lh = +$('lh').value; P.layer = Math.round(frac*prLayers()); P.dirty = true; } prUI(); }));
+segSel('shape', b => { P.shape = b.dataset.s; P.dirty = true; prUI(); });
+$('prRun').addEventListener('click', e => { P.run = !P.run; e.target.textContent = P.run ? 'Pause' : 'Resume'; e.target.classList.toggle('on', P.run); });
+$('prReset').addEventListener('click', () => { P.layer = 0; P.phi = 0; P.elapsed = 0; P.dirty = true; prUI(); });
+
+/* ---------- 2. MICROSCOPE ---------- */
+const mi = makeStation('micro', 'Microscope', 0, -1.6, [0.7, 1.6, 1.25], 1.2);
+const OBJ = [{m:4, na:0.10, n:1}, {m:10, na:0.25, n:1}, {m:40, na:0.65, n:1}, {m:100, na:1.25, n:1.515}];
+const MI = { obj:0, sample:'onion', sx:0, sy:0, dirty:true };
+{
+  const g = mi.group, y0 = BENCH_Y;
+  box(0.26, 0.04, 0.34, M.white, 0, y0+0.02, 0.02, g);
+  const arm = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.035, 12, 32, Math.PI*0.75), M.white); arm.rotation.y = Math.PI/2; arm.rotation.z = Math.PI*0.2; arm.position.set(0, y0+0.2, -0.05); arm.castShadow = true; g.add(arm);
+  box(0.06, 0.3, 0.07, M.white, 0, y0+0.18, -0.13, g);
+  mi.stage = new THREE.Group(); g.add(mi.stage);
+  box(0.18, 0.015, 0.16, M.black, 0, 0, 0, mi.stage);
+  const slide = box(0.12, 0.003, 0.035, new THREE.MeshStandardMaterial({color:0xcfe8ff, transparent:true, opacity:0.6, roughness:0.1}), 0, 0.009, 0, mi.stage);
+  mi.lamp = cyl(0.025, 0.025, 0.012, new THREE.MeshBasicMaterial({color:0xffffff}), 0, y0+0.05, 0.02, g, 24);
+  mi.head = new THREE.Group(); mi.head.position.set(0, y0+0.38, 0.0); g.add(mi.head);
+  box(0.08, 0.08, 0.16, M.white, 0, 0, -0.04, mi.head);
+  const tube = cyl(0.022, 0.022, 0.16, M.dark, 0, 0.07, 0.04, mi.head); tube.rotation.x = -0.6;
+  const eyep = cyl(0.018, 0.018, 0.04, M.black, 0, 0.14, 0.09, mi.head); eyep.rotation.x = -0.6;
+  mi.turret = new THREE.Group(); mi.turret.position.set(0, -0.05, 0.0); mi.head.add(mi.turret);
+  cyl(0.045, 0.05, 0.03, M.metal, 0, 0, 0, mi.turret);
+  mi.objs = [];
+  for (let i=0;i<4;i++){ const a = i/4*Math.PI*2; const o = cyl(0.012, 0.016, 0.05+i*0.008, i===3 ? new THREE.MeshStandardMaterial({color:0xe8e8e8, metalness:0.9, roughness:0.2}) : M.metal, Math.sin(a)*0.03, -0.035-i*0.004, Math.cos(a)*0.03, mi.turret, 16); mi.objs.push(o); }
+  box(0.02, 0.05, 0.05, M.dark, 0.05, y0+0.22, -0.12, g); cyl(0.03, 0.03, 0.015, M.dark, 0.07, y0+0.22, -0.12, g).rotation.z = Math.PI/2;
+  tag(mi);
+}
+const miOff = document.createElement('canvas');
+function miFocus(){ return +$('cf').value + +$('ff').value; }
+function miDraw(){
+  const c = $('eye'), {w, h, d} = fitCanvas(c), g = c.getContext('2d');
+  const o = OBJ[MI.obj], lam = +$('lam').value, fov = 20000/o.m; // µm
+  const D = Math.min(w, h)*0.94, ppu = D/fov; // px per µm
+  miOff.width = w; miOff.height = h; const q = miOff.getContext('2d');
+  const [lr, lg, lb] = lamRGB(lam); const bg = `rgb(${Math.round(160+90*lr)},${Math.round(160+90*lg)},${Math.round(160+90*lb)})`;
+  q.fillStyle = bg; q.fillRect(0, 0, w, h);
+  const cx = w/2, cy = h/2, X = ux => cx + (ux - MI.sx)*ppu, Y = uy => cy + (uy - MI.sy)*ppu;
+  const ux0 = MI.sx - fov/2*1.1, ux1 = MI.sx + fov/2*1.1, uy0 = MI.sy - fov/2*1.1, uy1 = MI.sy + fov/2*1.1;
+  if (MI.sample === 'onion'){
+    const cw = 300, ch = 70;
+    const r0 = Math.floor(uy0/ch), r1 = Math.ceil(uy1/ch);
+    q.strokeStyle = 'rgba(90,60,120,0.85)'; q.lineWidth = Math.max(0.8, 2.2*ppu); q.fillStyle = 'rgba(170,140,200,0.25)';
+    for (let r=r0;r<=r1;r++){ const off = (r%2)*cw*0.5 + hash(r,0,3)*60; const c0 = Math.floor((ux0-off)/cw)-1, c1 = Math.ceil((ux1-off)/cw);
+      for (let k=c0;k<=c1;k++){ const jw = cw*(0.85 + 0.3*hash(k,r,1)); const x = off + k*cw; q.fillRect(X(x), Y(r*ch), jw*ppu, ch*ppu); q.strokeRect(X(x), Y(r*ch), jw*ppu, ch*ppu);
+        const nx = x + jw*(0.25+0.5*hash(k,r,2)), ny = r*ch + ch*(0.3+0.4*hash(k,r,5)); const nr = 11*ppu;
+        if (nr > 0.4){ q.fillStyle = 'rgba(70,40,110,0.75)'; q.beginPath(); q.ellipse(X(nx), Y(ny), nr*1.3, nr, 0, 0, 7); q.fill(); if (nr > 4){ q.fillStyle = 'rgba(40,20,70,0.9)'; q.beginPath(); q.arc(X(nx), Y(ny), nr*0.3, 0, 7); q.fill(); } q.fillStyle = 'rgba(170,140,200,0.25)'; } } }
+  } else if (MI.sample === 'blood'){
+    const gs = 9, rr = 3.75*ppu;
+    if (rr < 1.2){ q.fillStyle = 'rgba(200,70,90,0.55)'; q.fillRect(0, 0, w, h); }
+    else { const i0 = Math.floor(ux0/gs), i1 = Math.ceil(ux1/gs), j0 = Math.floor(uy0/gs), j1 = Math.ceil(uy1/gs);
+      for (let i=i0;i<=i1;i++) for (let j=j0;j<=j1;j++){ const p = hash(i,j,7); if (p > 0.72) continue; const x = X((i + hash(i,j,8))*gs), y = Y((j + hash(i,j,9))*gs);
+        if (p < 0.004){ q.fillStyle = 'rgba(150,120,200,0.8)'; q.beginPath(); q.arc(x, y, rr*1.6, 0, 7); q.fill(); q.fillStyle = 'rgba(80,30,140,0.95)'; q.beginPath(); q.ellipse(x, y, rr*1.0, rr*0.7, p*900, 0, 7); q.fill(); continue; }
+        q.fillStyle = 'rgba(205,70,85,0.85)'; q.beginPath(); q.arc(x, y, rr, 0, 7); q.fill();
+        if (rr > 3){ q.fillStyle = 'rgba(240,170,170,0.7)'; q.beginPath(); q.arc(x, y, rr*0.42, 0, 7); q.fill(); } } }
+  } else {
+    const gs = 5, L = 2*ppu, Wd = 0.7*ppu;
+    if (L < 1.2){ q.fillStyle = 'rgba(110,60,140,0.25)'; q.fillRect(0, 0, w, h); }
+    else { const i0 = Math.floor(ux0/gs), i1 = Math.ceil(ux1/gs), j0 = Math.floor(uy0/gs), j1 = Math.ceil(uy1/gs);
+      q.strokeStyle = 'rgba(100,40,150,0.9)'; q.lineCap = 'round'; q.lineWidth = Math.max(1, Wd);
+      for (let i=i0;i<=i1;i++) for (let j=j0;j<=j1;j++){ if (hash(i,j,11) > 0.45) continue; const x = X((i + hash(i,j,12))*gs), y = Y((j + hash(i,j,13))*gs), a = hash(i,j,14)*Math.PI;
+        q.beginPath(); q.moveTo(x - Math.cos(a)*L/2, y - Math.sin(a)*L/2); q.lineTo(x + Math.cos(a)*L/2, y + Math.sin(a)*L/2); q.stroke(); } }
+  }
+  // blur from diffraction limit + defocus
+  const res = 0.61*lam/1000/o.na, dof = lam/1000*o.n/(o.na*o.na);
+  const dz = Math.abs(miFocus()), defocus = Math.max(0, dz - dof/2)*2*o.na;
+  const blurPx = Math.hypot(res*0.5*ppu, defocus*ppu) ;
+  g.clearRect(0, 0, w, h); g.fillStyle = '#05070a'; g.fillRect(0, 0, w, h);
+  g.save(); g.beginPath(); g.arc(cx, cy, D/2, 0, 7); g.clip();
+  g.filter = blurPx > 0.3 ? `blur(${Math.min(blurPx, 40).toFixed(2)}px)` : 'none';
+  g.drawImage(miOff, 0, 0); g.filter = 'none';
+  const vg = g.createRadialGradient(cx, cy, D*0.3, cx, cy, D/2); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.55)'); g.fillStyle = vg; g.fillRect(0, 0, w, h);
+  // scale bar
+  const nice = [1,2,5,10,20,50,100,200,500,1000]; const target = fov/5; const sb = nice.reduce((a,b) => Math.abs(b-target) < Math.abs(a-target) ? b : a);
+  g.fillStyle = '#0d1117'; g.fillRect(cx - sb*ppu/2, cy + D*0.36, sb*ppu, 4*d); g.font = `${11*d}px system-ui`; g.textAlign = 'center'; g.fillText(sb >= 1000 ? sb/1000+' mm' : sb+' µm', cx, cy + D*0.36 - 5*d);
+  g.restore();
+  g.strokeStyle = '#30363d'; g.lineWidth = 2*d; g.beginPath(); g.arc(cx, cy, D/2, 0, 7); g.stroke();
+  return {res, dof, dz, fov};
+}
+function miUI(){
+  const o = OBJ[MI.obj], lam = +$('lam').value;
+  $('o-cf').textContent = (+$('cf').value).toFixed(0)+' µm'; $('o-ff').textContent = (+$('ff').value).toFixed(2)+' µm'; $('o-lam').textContent = lam+' nm';
+  const r = miDraw();
+  $('r-mag').textContent = (o.m*10)+'×'; $('r-fov').textContent = r.fov >= 1000 ? (r.fov/1000).toFixed(1)+' mm' : r.fov.toFixed(0)+' µm';
+  $('r-res').textContent = r.res.toFixed(2)+' µm'; $('r-dof').textContent = r.dof.toFixed(2)+' µm';
+  if (r.dz <= r.dof/2) setStatus($('miStatus'),'ok','In focus. Finest detail you can resolve: '+r.res.toFixed(2)+' µm.');
+  else if (r.dz < 4*r.dof) setStatus($('miStatus'),'warn','Nearly there: '+r.dz.toFixed(2)+' µm out of focus (depth of field '+r.dof.toFixed(2)+' µm). Use fine focus.');
+  else setStatus($('miStatus'),'bad','Out of focus by '+r.dz.toFixed(1)+' µm. Bring the coarse knob toward 0.');
+  mi.turret.rotation.y = -MI.obj/4*Math.PI*2;
+  mi.stage.position.set(0, BENCH_Y + 0.22 + miFocus()*0.0004, 0);
+  const [lr, lg, lb] = lamRGB(lam); mi.lamp.material.color.setRGB(lr, lg, lb);
+}
+['cf','ff','lam'].forEach(id => $(id).addEventListener('input', miUI));
+segSel('obj', b => { MI.obj = +b.dataset.o; miUI(); });
+segSel('sample', b => { MI.sample = b.dataset.x; miUI(); });
+{
+  const c = $('eye'); let drag = null;
+  c.addEventListener('pointerdown', e => { drag = {x:e.clientX, y:e.clientY}; c.setPointerCapture(e.pointerId); });
+  c.addEventListener('pointermove', e => { if (!drag) return; const r = c.getBoundingClientRect(); const fov = 20000/OBJ[MI.obj].m; const upp = fov/(Math.min(r.width, r.height)*0.94);
+    MI.sx -= (e.clientX - drag.x)*upp; MI.sy -= (e.clientY - drag.y)*upp; drag = {x:e.clientX, y:e.clientY}; miUI(); });
+  c.addEventListener('pointerup', () => drag = null); c.addEventListener('pointercancel', () => drag = null);
+}
+
+/* ---------- 3. ROBOT ARM ---------- */
+const ar = makeStation('arm', 'Robot arm', 3.2, -1.6, [0.9, 1.75, 1.5], 1.2);
+const L1 = 0.35, L2 = 0.30, LG = 0.12, SH = 0.16; // shoulder height above bench
+const A = { yaw:0, r:0.4, z:0.05, elbow:1, cur:{yaw:0, t1:1.2, t2:1.6, t3:-1.2, grip:0}, grip:0, seq:null, hold:false };
+{
+  const g = ar.group, y0 = BENCH_Y, orange = new THREE.MeshStandardMaterial({color:0xf0883e, roughness:0.45, metalness:0.2});
+  cyl(0.11, 0.13, 0.05, M.dark, 0, y0+0.025, 0, g);
+  ar.base = new THREE.Group(); ar.base.position.y = y0+0.05; g.add(ar.base);
+  cyl(0.08, 0.09, SH-0.02, orange, 0, (SH-0.02)/2, 0, ar.base);
+  ar.sh = new THREE.Group(); ar.sh.position.y = SH; ar.base.add(ar.sh);
+  cyl(0.055, 0.055, 0.12, M.dark, 0, 0, 0, ar.sh).rotation.x = Math.PI/2;
+  box(L1, 0.06, 0.07, orange, L1/2, 0, 0, ar.sh);
+  ar.el = new THREE.Group(); ar.el.position.x = L1; ar.sh.add(ar.el);
+  cyl(0.045, 0.045, 0.1, M.dark, 0, 0, 0, ar.el).rotation.x = Math.PI/2;
+  box(L2, 0.05, 0.055, orange, L2/2, 0, 0, ar.el);
+  ar.wr = new THREE.Group(); ar.wr.position.x = L2; ar.el.add(ar.wr);
+  cyl(0.03, 0.03, 0.08, M.dark, 0, 0, 0, ar.wr).rotation.x = Math.PI/2;
+  box(0.06, 0.035, 0.05, M.dark, 0.04, 0, 0, ar.wr);
+  ar.fingers = [];
+  for (const s of [-1,1]){ const f = box(0.05, 0.012, 0.014, M.metal, 0.095, 0, s*0.03, ar.wr); ar.fingers.push(f); }
+  ar.tcp = new THREE.Object3D(); ar.tcp.position.x = LG; ar.wr.add(ar.tcp);
+  ar.cubeHome = new THREE.Vector3(0.42*Math.cos(0.7), y0+0.025, -0.42*Math.sin(0.7));
+  ar.cube = box(0.05, 0.05, 0.05, new THREE.MeshStandardMaterial({color:0x58a6ff, roughness:0.4}), ar.cubeHome.x, ar.cubeHome.y, ar.cubeHome.z, g);
+  ar.padB = box(0.12, 0.004, 0.12, new THREE.MeshStandardMaterial({color:0x3fb950}), 0.42*Math.cos(-0.9), y0+0.002, -0.42*Math.sin(-0.9), g);
+  ar.padA = box(0.12, 0.004, 0.12, new THREE.MeshStandardMaterial({color:0x2f6feb}), ar.cubeHome.x, y0+0.002, ar.cubeHome.z, g);
+  ar.marker = new THREE.Mesh(new THREE.SphereGeometry(0.015, 16, 12), new THREE.MeshBasicMaterial({color:0xf0883e, transparent:true, opacity:0.8})); g.add(ar.marker);
+  tag(ar);
+}
+function armIK(r, z, elbow){
+  const wz = z + LG; let d = Math.hypot(r, wz); let reach = true;
+  const dmax = L1 + L2 - 1e-4, dmin = Math.abs(L1 - L2) + 1e-3;
+  let rr = r, zz = wz; if (d > dmax || d < dmin){ reach = false; const s = clamp(d, dmin, dmax)/Math.max(d, 1e-6); rr *= s; zz *= s; d = clamp(d, dmin, dmax); }
+  const c2 = clamp((d*d - L1*L1 - L2*L2)/(2*L1*L2), -1, 1); const t2 = Math.acos(c2);
+  const t1 = Math.atan2(zz, rr) + elbow*Math.atan2(L2*Math.sin(t2), L1 + L2*Math.cos(t2));
+  const t2s = elbow*t2; const t3 = -Math.PI/2 - (t1 - t2s);
+  return {t1, t2:t2s, t3, reach, d};
+}
+function armStep(dt){
+  // sequencer
+  if (A.seq){ const s = A.seq; const wp = s.list[s.i];
+    if (!s.wait){ A.yaw = wp.yaw; A.r = wp.r; A.z = wp.z; A.grip = wp.grip; s.wait = true; syncArmUI(); }
+    const ik = armIK(A.r, A.z, A.elbow); const c = A.cur;
+    const err = Math.max(Math.abs(c.yaw - A.yaw), Math.abs(c.t1 - ik.t1), Math.abs(c.t2 - ik.t2), Math.abs(c.grip - A.grip));
+    if (err < 0.01){ if (wp.attach === 1){ ar.wr.attach(ar.cube); A.hold = true; } if (wp.attach === -1){ ar.group.attach(ar.cube); A.hold = false; ar.cube.rotation.set(0, ar.cube.rotation.y, 0); ar.cube.position.y = BENCH_Y + 0.025; ar.cube.rotation.x = 0; ar.cube.rotation.z = 0; }
+      s.i++; s.wait = false; if (s.i >= s.list.length){ A.seq = null; $('pick').textContent = 'Run pick & place'; } } }
+  const ik = armIK(A.r, A.z, A.elbow); const c = A.cur, w = (+$('js').value)*Math.PI/180*dt;
+  const mv = (k, t) => { c[k] += clamp(t - c[k], -w, w); };
+  mv('yaw', A.yaw); mv('t1', ik.t1); mv('t2', ik.t2); mv('t3', ik.t3); c.grip += clamp(A.grip - c.grip, -dt*3, dt*3);
+  ar.base.rotation.y = c.yaw; ar.sh.rotation.z = c.t1; ar.el.rotation.z = -c.t2;
+  ar.wr.rotation.z = -Math.PI/2 - (c.t1 - c.t2);
+  ar.fingers.forEach((f, i) => f.position.z = (i ? 1 : -1)*(0.042 - 0.0145*c.grip));
+  const rr = A.r, zz = A.z; ar.marker.position.set(Math.cos(A.yaw)*rr, BENCH_Y + 0.05 + SH + zz, -Math.sin(A.yaw)*rr);
+  A.ik = ik;
+}
+function syncArmUI(){ $('yaw').value = A.yaw*180/Math.PI; }
+function armUI(){
+  const ik = A.ik || armIK(A.r, A.z, A.elbow), c = A.cur, deg = x => (x*180/Math.PI).toFixed(0)+'°';
+  $('o-yaw').textContent = (+$('yaw').value).toFixed(0)+'°'; $('o-js').textContent = $('js').value+' °/s';
+  $('r-t1').textContent = deg(c.t1); $('r-t2').textContent = deg(-c.t2); $('r-t3').textContent = deg(-Math.PI/2 - (c.t1 - c.t2));
+  $('r-reach').textContent = (ik.d*100).toFixed(0)+' / '+((L1+L2)*100).toFixed(0)+' cm';
+  if (A.seq) setStatus($('armStatus'),'ok','Pick & place: step '+(A.seq.i+1)+' of '+A.seq.list.length+'.');
+  else if (!ik.reach) setStatus($('armStatus'),'bad','Target out of reach: the wrist would need '+(Math.hypot(A.r, A.z+LG)*100).toFixed(0)+' cm. Arm is stretched toward it.');
+  else if (A.z < -SH - 0.02) setStatus($('armStatus'),'warn','Gripper at bench level.');
+  else setStatus($('armStatus'),'ok','Reachable. Two solutions exist; showing elbow-'+(A.elbow > 0 ? 'up' : 'down')+'.');
+  armPad();
+}
+const PAD = { rMin:-0.1, rMax:0.75, zMin:-0.25, zMax:0.6 };
+function armPad(){
+  const c = $('pad'), {w, h, d} = fitCanvas(c), g = c.getContext('2d'); g.clearRect(0, 0, w, h);
+  const sx = w/(PAD.rMax - PAD.rMin), sy = h/(PAD.zMax - PAD.zMin), s = Math.min(sx, sy);
+  const ox = (w - (PAD.rMax - PAD.rMin)*s)/2 - PAD.rMin*s, oy = h - ((h - (PAD.zMax - PAD.zMin)*s)/2) + PAD.zMin*s;
+  const X = r => ox + r*s, Y = z => oy - z*s;
+  A.padMap = {X, Y, s, ox, oy};
+  g.fillStyle = '#232a31'; g.fillRect(0, Y(-SH), w, h - Y(-SH)); g.fillStyle = '#9da7b3'; g.font = `${10*d}px system-ui`; g.fillText('bench', 6*d, Y(-SH) + 12*d);
+  g.strokeStyle = '#3d4650'; g.setLineDash([4*d, 4*d]); g.beginPath(); g.arc(X(0), Y(-LG), (L1+L2)*s, -Math.PI*0.5, Math.PI*0.5, true); g.stroke(); g.setLineDash([]);
+  const c0 = A.cur; const ex = L1*Math.cos(c0.t1), ez = L1*Math.sin(c0.t1); const a2 = c0.t1 - c0.t2; const wx = ex + L2*Math.cos(a2), wz = ez + L2*Math.sin(a2);
+  g.lineCap = 'round'; g.strokeStyle = '#f0883e'; g.lineWidth = 7*d; g.beginPath(); g.moveTo(X(0), Y(0)); g.lineTo(X(ex), Y(ez)); g.lineTo(X(wx), Y(wz)); g.stroke();
+  g.strokeStyle = '#b7c0c9'; g.lineWidth = 4*d; g.beginPath(); g.moveTo(X(wx), Y(wz)); g.lineTo(X(wx), Y(wz - LG)); g.stroke();
+  g.fillStyle = '#2a3139'; for (const [x, z] of [[0,0],[ex,ez],[wx,wz]]){ g.beginPath(); g.arc(X(x), Y(z), 5*d, 0, 7); g.fill(); }
+  g.strokeStyle = '#f0883e'; g.lineWidth = 2*d; g.beginPath(); g.arc(X(A.r), Y(A.z), 9*d, 0, 7); g.stroke(); g.beginPath(); g.moveTo(X(A.r) - 13*d, Y(A.z)); g.lineTo(X(A.r) + 13*d, Y(A.z)); g.moveTo(X(A.r), Y(A.z) - 13*d); g.lineTo(X(A.r), Y(A.z) + 13*d); g.stroke();
+}
+{
+  const c = $('pad'); let drag = false;
+  const set = e => { const r = c.getBoundingClientRect(), d = c.width/r.width, m = A.padMap; if (!m) return;
+    A.r = clamp(((e.clientX - r.left)*d - m.ox)/m.s, 0.08, PAD.rMax); A.z = clamp((m.oy - (e.clientY - r.top)*d)/m.s, -SH - 0.04, PAD.zMax); A.seq = null; };
+  c.addEventListener('pointerdown', e => { drag = true; c.setPointerCapture(e.pointerId); set(e); });
+  c.addEventListener('pointermove', e => { if (drag) set(e); });
+  c.addEventListener('pointerup', () => drag = false); c.addEventListener('pointercancel', () => drag = false);
+}
+$('yaw').addEventListener('input', () => { A.yaw = +$('yaw').value*Math.PI/180; A.seq = null; });
+segSel('elbow', b => { A.elbow = +b.dataset.e; });
+$('grip').addEventListener('click', e => { A.grip = A.grip ? 0 : 1; e.target.textContent = A.grip ? 'Open gripper' : 'Close gripper'; });
+$('pick').addEventListener('click', () => {
+  if (A.seq){ A.seq = null; $('pick').textContent = 'Run pick & place'; return; }
+  if (A.hold){ ar.group.attach(ar.cube); A.hold = false; }
+  ar.cube.position.copy(ar.cubeHome); ar.cube.rotation.set(0, 0, 0);
+  const ya = 0.7, yb = -0.9, r = 0.42, up = 0.15, dn = -SH - 0.035;
+  A.seq = { i:0, wait:false, list:[
+    {yaw:ya, r, z:up, grip:0}, {yaw:ya, r, z:dn + 0.0, grip:0}, {yaw:ya, r, z:dn, grip:1, attach:1},
+    {yaw:ya, r, z:up, grip:1}, {yaw:yb, r, z:up, grip:1}, {yaw:yb, r, z:dn + 0.002, grip:1}, {yaw:yb, r, z:dn + 0.002, grip:0, attach:-1},
+    {yaw:yb, r, z:up, grip:0}, {yaw:0, r:0.4, z:0.05, grip:0} ] };
+  $('pick').textContent = 'Stop sequence'; $('grip').textContent = 'Close gripper';
+});
+
+/* ---------- 4. CENTRIFUGE ---------- */
+const ce = makeStation('cent', 'Centrifuge', -3.2, 1.6, [0.75, 1.65, 1.25], 1.05);
+const C = { rpm:0, set:3500, run:true, imb:false, t:0, tripped:false, s:[0,0,0] };
+const SPEC = [ {name:'Red cells', a:2.8e-6, dr:75, phi:0.45, col:[170,25,40]}, {name:'White cells', a:4.0e-6, dr:45, phi:0.01, col:[235,235,225]}, {name:'Platelets', a:1.0e-6, dr:15, phi:0.004, col:[230,210,150]} ];
+{
+  const g = ce.group, y0 = BENCH_Y;
+  ce.body = new THREE.Group(); ce.body.position.y = y0; g.add(ce.body);
+  cyl(0.24, 0.26, 0.24, M.white, 0, 0.12, 0, ce.body, 48);
+  cyl(0.2, 0.2, 0.01, M.black, 0, 0.241, 0, ce.body, 48);
+  box(0.14, 0.05, 0.02, M.black, 0, 0.12, 0.255, ce.body);
+  ce.lcd = new THREE.Mesh(new THREE.PlaneGeometry(0.1, 0.03), new THREE.MeshBasicMaterial({color:0x3fb950})); ce.lcd.position.set(0, 0.12, 0.266); ce.body.add(ce.lcd);
+  const lid = new THREE.Mesh(new THREE.SphereGeometry(0.245, 40, 16, 0, Math.PI*2, 0, Math.PI*0.28), new THREE.MeshStandardMaterial({color:0x8fb4d8, transparent:true, opacity:0.25, roughness:0.05, metalness:0.1}));
+  lid.position.y = 0.06; ce.body.add(lid);
+  ce.rotor = new THREE.Group(); ce.rotor.position.y = 0.2; ce.body.add(ce.rotor);
+  cyl(0.06, 0.08, 0.05, M.metal, 0, 0, 0, ce.rotor);
+  ce.tubes = [];
+  const blood = new THREE.MeshStandardMaterial({color:0x9e1b2a, roughness:0.3}), glass = new THREE.MeshStandardMaterial({color:0xe8f0f8, transparent:true, opacity:0.45, roughness:0.05});
+  for (let i=0;i<6;i++){ const a = i/6*Math.PI*2; const arm = new THREE.Group(); arm.rotation.y = a; ce.rotor.add(arm);
+    const holder = new THREE.Group(); holder.position.x = 0.11; holder.rotation.z = -Math.PI/4; arm.add(holder);
+    cyl(0.018, 0.018, 0.1, glass, 0, 0, 0, holder, 16); const liq = cyl(0.015, 0.015, 0.07, blood, 0, -0.012, 0, holder, 16); ce.tubes.push(liq); }
+  ce.blur = new THREE.Mesh(new THREE.CircleGeometry(0.17, 48), new THREE.MeshBasicMaterial({color:0x9e1b2a, transparent:true, opacity:0, depthWrite:false}));
+  ce.blur.rotation.x = -Math.PI/2; ce.blur.position.y = 0.235; ce.body.add(ce.blur);
+  tag(ce);
+}
+function ceStep(dt){
+  const rad = +$('rad').value, warp = +$('tw').value;
+  const target = C.run && !C.tripped ? C.set : 0;
+  const acc = 1500*dt*Math.min(warp, 10); C.rpm += clamp(target - C.rpm, -acc*1.4, acc);
+  if (C.imb && C.rpm > 3000 && !C.tripped){ C.tripped = true; }
+  const rcf = 1.118e-5*rad*C.rpm*C.rpm, sdt = dt*warp;
+  if (C.rpm > 1) C.t += sdt;
+  const L = 0.075; // 75 mm tube
+  const hind = Math.pow(1 - 0.45, 4.65), mu = 1.3e-3;
+  SPEC.forEach((s, i) => { const v = 2/9*s.dr*s.a*s.a/mu*9.81*Math.max(1, rcf)*hind; C.s[i] = Math.min(L, C.s[i] + v*sdt); });
+  ce.rotor.rotation.y += (C.rpm/60*2*Math.PI)*dt/ 60;
+  ce.blur.material.opacity = clamp(C.rpm/4000, 0, 0.55);
+  ce.tubes.forEach((t, i) => t.visible = !(C.imb && i === 0));
+  const wob = C.imb ? 0.006*clamp(C.rpm/3000, 0, 1.5) : 0, tt = performance.now()/1000*C.rpm/60;
+  ce.body.position.x = Math.cos(tt)*wob; ce.body.position.z = Math.sin(tt)*wob;
+  ce.lcd.material.color.setHex(C.tripped ? 0xf85149 : C.rpm > 10 ? 0x3fb950 : 0x58a6ff);
+  C.rcf = rcf;
+}
+function ceTubes(){
+  const c = $('tubes'), {w, h, d} = fitCanvas(c), g = c.getContext('2d'); g.clearRect(0, 0, w, h);
+  const L = 0.075, f = SPEC.map((s, i) => C.s[i]/L);
+  const tw = w*0.13, th = h*0.78, ty = h*0.1;
+  const drawTube = (tx, title, sep) => {
+    g.fillStyle = '#9da7b3'; g.font = `${11*d}px system-ui`; g.textAlign = 'center'; g.fillText(title, tx + tw/2, ty - 4*d);
+    const col = (y0, y1, rgb, a) => { if (y1 <= y0) return; g.fillStyle = `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${a})`; g.fillRect(tx, ty + y0*th, tw, (y1 - y0)*th); };
+    col(0.06, 1, [232, 200, 110], 0.9); // plasma background
+    if (sep){
+      const pk = [0.45/0.6, 0.01/0.6*1.5, 0.004/0.6*1.5]; // packed fraction of column (cells pack at ~60 %)
+      const pRBC = pk[0]*f[0], pW = pk[1]*f[1], pP = pk[2]*f[2];
+      const bottom = 1, top0 = 0.06;
+      // suspended zones (concentration stays at initial value below each species' clearing front)
+      const susp = (i, a) => { const y0 = top0 + f[i]*(1 - top0); const y1 = bottom - (pRBC + pW + pP); col(y0, y1, SPEC[i].col, a*(1 - 0.0)); };
+      susp(0, 0.92); susp(1, 0.25);
+      col(bottom - pRBC, bottom, [130, 15, 30], 1);
+      col(bottom - pRBC - pW, bottom - pRBC, [245, 245, 240], 1);
+    } else col(0.06, 1, [160, 25, 40], 0.95);
+    g.strokeStyle = '#c9d1d9'; g.lineWidth = 1.5*d; g.beginPath(); g.moveTo(tx, ty); g.lineTo(tx, ty + th - tw/2); g.arc(tx + tw/2, ty + th - tw/2, tw/2, Math.PI, 0, true); g.lineTo(tx + tw, ty); g.stroke();
+  };
+  drawTube(w*0.12, 'Before', false); drawTube(w*0.36, 'Now', true);
+  // legend
+  g.textAlign = 'left'; const lx = w*0.58; let ly = h*0.2;
+  const leg = [['Plasma', [232,200,110]], ['Buffy coat (white cells)', [245,245,240]], ['Packed red cells', [130,15,30]]];
+  leg.forEach(([t, cc]) => { g.fillStyle = `rgb(${cc})`; g.fillRect(lx, ly - 9*d, 12*d, 12*d); g.fillStyle = '#c9d1d9'; g.font = `${11.5*d}px system-ui`; g.fillText(t, lx + 18*d, ly + 1*d); ly += 20*d; });
+  g.fillStyle = '#9da7b3'; g.font = `${11*d}px system-ui`;
+  g.fillText('Red cells settled: '+(f[0]*100).toFixed(0)+' %', lx, ly + 10*d); g.fillText('Platelets settled: '+(f[2]*100).toFixed(0)+' %', lx, ly + 28*d);
+}
+function ceUI(){
+  C.set = +$('rpm').value; const rad = +$('rad').value;
+  $('o-rpm').textContent = C.set.toLocaleString()+' rpm (→ '+Math.round(1.118e-5*rad*C.set*C.set).toLocaleString()+' g)'; $('o-rad').textContent = rad.toFixed(1)+' cm'; $('o-tw').textContent = $('tw').value+'×';
+  $('r-crpm').textContent = Math.round(C.rpm).toLocaleString()+' rpm'; $('r-rcf').textContent = Math.round(C.rcf || 0).toLocaleString()+' × g';
+  $('r-tip').textContent = (2*Math.PI*rad/100*C.rpm/60).toFixed(1)+' m/s'; $('r-ct').textContent = fmtT(C.t);
+  if (C.tripped) setStatus($('cStatus'),'bad','Imbalance detected above 3000 rpm: rotor braking to a stop. Balance the tubes and press Running.');
+  else if (C.imb) setStatus($('cStatus'),'warn','One tube is missing: the rotor is unbalanced and wobbling. Do not exceed 3000 rpm.');
+  else if (C.s[0]/0.075 > 0.98) setStatus($('cStatus'),'ok','Separated: plasma on top, thin buffy coat, packed red cells (~45 % hematocrit) at the bottom.');
+  else setStatus($('cStatus'), C.rpm > 10 ? 'ok' : 'warn', C.rpm > 10 ? 'Spinning at '+Math.round(C.rcf).toLocaleString()+' g. Red-cell front has fallen '+(C.s[0]*1000).toFixed(1)+' mm.' : 'Stopped. Press Running or raise the setpoint.');
+  ceTubes();
+}
+['rpm','rad','tw'].forEach(id => $(id).addEventListener('input', ceUI));
+$('cRun').addEventListener('click', e => { C.run = !C.run; if (C.run) C.tripped = false; e.target.textContent = C.run ? 'Running' : 'Stopped'; e.target.classList.toggle('on', C.run); });
+$('cImb').addEventListener('click', e => { C.imb = !C.imb; if (!C.imb) C.tripped = false; e.target.textContent = C.imb ? 'Unbalanced rotor' : 'Balanced rotor'; e.target.classList.toggle('on', C.imb); });
+$('cReset').addEventListener('click', () => { C.s = [0,0,0]; C.t = 0; ceUI(); });
+
+/* ---------- 5. OSCILLOSCOPE ---------- */
+const sc = makeStation('scope', 'Oscilloscope', 0, 1.6, [0.35, 1.4, 1.05], 1.12);
+const TB = [1e-6,2e-6,5e-6,1e-5,2e-5,5e-5,1e-4,2e-4,5e-4,1e-3,2e-3,5e-3,1e-2];
+const VD = [0.1,0.2,0.5,1,2,5];
+const S = { wave:'sine', trig:true, noise:false, mode:'yt', ratio:1, phase0:0 };
+const scr = document.createElement('canvas'); scr.width = 640; scr.height = 512;
+const scrTex = new THREE.CanvasTexture(scr); scrTex.colorSpace = THREE.SRGBColorSpace;
+{
+  const g = sc.group, y0 = BENCH_Y;
+  box(0.5, 0.3, 0.32, new THREE.MeshStandardMaterial({color:0x3a4550, roughness:0.6}), -0.12, y0+0.15, -0.05, g);
+  const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.25, 0.2), new THREE.MeshBasicMaterial({map:scrTex})); screen.position.set(-0.2, y0+0.16, 0.111); g.add(screen);
+  for (let i=0;i<6;i++){ cyl(0.014, 0.014, 0.02, M.black, 0.03 + (i%2)*0.06, y0+0.24 - Math.floor(i/2)*0.07, 0.115, g, 20).rotation.x = Math.PI/2; }
+  box(0.36, 0.1, 0.24, new THREE.MeshStandardMaterial({color:0x2d333b}), 0.45, y0+0.05, 0.05, g);
+  sc.genLcd = new THREE.Mesh(new THREE.PlaneGeometry(0.14, 0.05), new THREE.MeshBasicMaterial({color:0x58a6ff})); sc.genLcd.position.set(0.4, y0+0.06, 0.171); g.add(sc.genLcd);
+  const cable = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(0.55, y0+0.04, 0.17), new THREE.Vector3(0.5, y0+0.01, 0.35), new THREE.Vector3(0.1, y0+0.01, 0.3), new THREE.Vector3(0.03, y0+0.1, 0.12)]), 40, 0.006, 8), new THREE.MeshStandardMaterial({color:0xf2cc60}));
+  g.add(cable); tag(sc);
+}
+function wv(type, ph){ const x = ph - Math.floor(ph); // ph in cycles
+  return type === 'sine' ? Math.sin(2*Math.PI*x) : type === 'square' ? (x < 0.5 ? 1 : -1) : type === 'tri' ? (x < 0.25 ? 4*x : x < 0.75 ? 2 - 4*x : 4*x - 4) : (2*x - 1); }
+let scopeT = 0;
+function scDraw(dt){
+  const f = 10 ** (+$('sf').value), Amp = +$('amp').value, dc = +$('dc').value, tb = TB[+$('tb').value], vd = VD[+$('vd').value], lvl = +$('trg').value;
+  scopeT += dt;
+  const W = scr.width, H = scr.height, g = scr.getContext('2d');
+  g.fillStyle = 'rgba(4,16,12,0.55)'; g.fillRect(0, 0, W, H);
+  g.strokeStyle = 'rgba(80,140,110,0.35)'; g.lineWidth = 1;
+  for (let i=0;i<=10;i++){ g.beginPath(); g.moveTo(i*W/10, 0); g.lineTo(i*W/10, H); g.stroke(); }
+  for (let j=0;j<=8;j++){ g.beginPath(); g.moveTo(0, j*H/8); g.lineTo(W, j*H/8); g.stroke(); }
+  g.strokeStyle = 'rgba(120,200,160,0.5)'; g.beginPath(); g.moveTo(W/2, 0); g.lineTo(W/2, H); g.moveTo(0, H/2); g.lineTo(W, H/2); g.stroke();
+  const v = ph => dc + Amp*wv(S.wave, ph) + (S.noise ? (Math.random() - 0.5)*Amp*0.12 : 0);
+  const yPx = V => H/2 - V/vd*H/8;
+  g.shadowColor = '#7dffb0'; g.shadowBlur = 8; g.strokeStyle = '#9dffc4'; g.lineWidth = 2.2;
+  let triggered = false;
+  if (S.mode === 'yt'){
+    let ph0;
+    if (S.trig && lvl > dc - Amp && lvl < dc + Amp){
+      for (let i=0;i<720;i++){ const a = i/720, b = (i+1)/720; const va = dc + Amp*wv(S.wave, a), vb = dc + Amp*wv(S.wave, b); if (va < lvl && vb >= lvl){ ph0 = a + (b - a)*(lvl - va)/Math.max(1e-9, vb - va); triggered = true; break; } }
+    }
+    if (!triggered) ph0 = (scopeT*0.37*(1 + f/1000)) % 1;
+    const Ttot = tb*10, N = 900; g.beginPath();
+    for (let i=0;i<=N;i++){ const t = i/N*Ttot; const y = yPx(v(ph0 + f*t)); const x = i/N*W; i ? g.lineTo(x, y) : g.moveTo(x, y); }
+    g.stroke(); g.shadowBlur = 0;
+    if (S.trig){ g.strokeStyle = 'rgba(242,204,96,0.7)'; g.setLineDash([6, 6]); g.lineWidth = 1; g.beginPath(); g.moveTo(0, yPx(lvl)); g.lineTo(W, yPx(lvl)); g.stroke(); g.setLineDash([]); }
+  } else {
+    S.phase0 = (+$('ph').value)/360; const N = 1400; g.beginPath();
+    for (let i=0;i<=N;i++){ const p = i/N*6; const x = W/2 + (dc + Amp*wv(S.wave, p))/vd*W/10; const y = H/2 - (Amp*wv('sine', p*S.ratio + S.phase0))/vd*H/8; i ? g.lineTo(x, y) : g.moveTo(x, y); }
+    g.stroke(); g.shadowBlur = 0; triggered = true;
+  }
+  g.fillStyle = '#9dffc4'; g.font = '18px ui-monospace,monospace';
+  g.fillText(S.mode === 'yt' ? `CH1 ${vd} V/div   ${tb >= 1e-3 ? tb*1e3+' ms' : tb*1e6+' µs'}/div` : `X–Y  ${vd} V/div`, 12, 24);
+  if (S.mode === 'yt') g.fillText(triggered ? "TRIG'D" : 'AUTO', W - 84, 24);
+  scrTex.needsUpdate = true;
+  const view = $('scr'); const {w, h} = fitCanvas(view); view.getContext('2d').drawImage(scr, 0, 0, w, h);
+  return {f, Amp, dc, tb, vd, triggered};
+}
+function scUI(){
+  const f = 10 ** (+$('sf').value), Amp = +$('amp').value, dc = +$('dc').value, tb = TB[+$('tb').value], vd = VD[+$('vd').value];
+  $('o-sf').textContent = f >= 1000 ? (f/1000).toFixed(2)+' kHz' : f.toFixed(1)+' Hz'; $('o-amp').textContent = Amp.toFixed(2)+' V'; $('o-dc').textContent = dc.toFixed(2)+' V';
+  $('o-tb').textContent = tb >= 1e-3 ? tb*1e3+' ms' : tb*1e6+' µs'; $('o-vd').textContent = vd+' V'; $('o-trg').textContent = (+$('trg').value).toFixed(2)+' V'; $('o-ph').textContent = $('ph').value+'°';
+  const ac = S.wave === 'sine' ? Amp/Math.SQRT2 : S.wave === 'square' ? Amp : Amp/Math.sqrt(3);
+  $('r-vpp').textContent = (2*Amp).toFixed(2)+' V'; $('r-vrms').textContent = Math.hypot(ac, dc).toFixed(3)+' V';
+  $('r-per').textContent = 1/f >= 1e-3 ? (1e3/f).toFixed(3)+' ms' : (1e6/f).toFixed(1)+' µs';
+  const cyc = f*tb*10; $('r-cyc').textContent = cyc < 10 ? cyc.toFixed(2) : cyc.toFixed(0);
+  const lvl = +$('trg').value;
+  if (S.mode === 'xy') setStatus($('sStatus'),'ok','X–Y mode: CH1 drives the beam sideways, a '+($('ratio').querySelector('.on').textContent)+' sine on CH2 drives it up and down.');
+  else if (cyc > 150) setStatus($('sStatus'),'warn','Over '+cyc.toFixed(0)+' cycles on screen: the trace becomes a solid band. Use a faster time base.');
+  else if (cyc < 0.3) setStatus($('sStatus'),'warn','Less than a third of a cycle visible. Slow the time base to see the whole period.');
+  else if (Amp/vd > 4 || Math.abs(dc)/vd > 4) setStatus($('sStatus'),'warn','Signal runs off the screen: increase volts/div.');
+  else if (!S.trig) setStatus($('sStatus'),'warn','Trigger off: each sweep starts at a random point, so the trace drifts.');
+  else if (lvl <= dc - Amp || lvl >= dc + Amp) setStatus($('sStatus'),'bad','Trigger level is outside the signal range ('+(dc-Amp).toFixed(2)+' to '+(dc+Amp).toFixed(2)+' V): scope is free-running.');
+  else setStatus($('sStatus'),'ok','Triggered on the rising edge at '+lvl.toFixed(2)+' V: the trace stands still.');
+  sc.genLcd.material.color.setHex({sine:0x58a6ff, square:0xf0883e, tri:0x3fb950, saw:0xb9a7ff}[S.wave]);
+}
+['sf','amp','dc','tb','vd','trg','ph'].forEach(id => $(id).addEventListener('input', scUI));
+segSel('wave', b => { S.wave = b.dataset.w; scUI(); });
+segSel('mode', b => { S.mode = b.dataset.m; $('xyCtl').hidden = S.mode !== 'xy'; scUI(); });
+segSel('ratio', b => { S.ratio = +b.dataset.r; scUI(); });
+$('trgOn').addEventListener('click', e => { S.trig = !S.trig; e.target.textContent = 'Trigger: '+(S.trig ? 'ON' : 'OFF'); e.target.classList.toggle('on', S.trig); scUI(); });
+$('noise').addEventListener('click', e => { S.noise = !S.noise; e.target.textContent = 'Noise: '+(S.noise ? 'ON' : 'OFF'); e.target.classList.toggle('on', S.noise); });
+
+/* ---------- 6. HOLOGRAM ---------- */
+const ho = makeStation('holo', 'Hologram', 3.2, 1.6, [0.55, 1.5, 0.95], 1.08);
+const HO = { lam:633, dirty:true };
+ho.cam.set(3.2+0.3, 1.5, 1.6+1.05); ho.tgt.set(3.2+0.28, 1.08, 1.6+0.05);
+{
+  const g = ho.group, y0 = BENCH_Y;
+  box(1.4, 0.06, 0.7, new THREE.MeshStandardMaterial({color:0x4b5561, metalness:0.7, roughness:0.4}), 0, y0+0.03, 0, g);
+  ho.laser = box(0.3, 0.07, 0.07, M.black, -0.5, y0+0.115, -0.2, g);
+  ho.aperture = new THREE.Mesh(new THREE.CircleGeometry(0.012, 16), new THREE.MeshBasicMaterial({color:0xff3030})); ho.aperture.position.set(-0.349, y0+0.115, -0.2); ho.aperture.rotation.y = Math.PI/2; g.add(ho.aperture);
+  const bs = box(0.04, 0.04, 0.04, new THREE.MeshStandardMaterial({color:0x9fd3ff, transparent:true, opacity:0.5, roughness:0.05}), -0.2, y0+0.115, -0.2, g); bs.rotation.y = Math.PI/4;
+  ho.plateP = new THREE.Vector3(0.35, y0+0.2, 0.05);
+  const plate = box(0.012, 0.2, 0.2, new THREE.MeshStandardMaterial({color:0x9db7ff, metalness:0.95, roughness:0.15, transparent:true, opacity:0.75}), ho.plateP.x, ho.plateP.y, ho.plateP.z, g);
+  box(0.04, 0.1, 0.04, M.dark, ho.plateP.x, y0+0.08, ho.plateP.z, g);
+  ho.objP = new THREE.Vector3(0.0, y0+0.2, 0.2);
+  box(0.03, 0.08, 0.03, M.dark, ho.objP.x, y0+0.1, ho.objP.z, g);
+  ho.obj = new THREE.Mesh(new THREE.IcosahedronGeometry(0.035, 0), new THREE.MeshStandardMaterial({color:0xd0d6dc, metalness:0.6, roughness:0.4})); ho.obj.position.copy(ho.objP); g.add(ho.obj);
+  ho.mirror = box(0.01, 0.06, 0.06, M.metal, -0.2, y0+0.115, 0.25, g);
+  ho.beamMat = new THREE.LineBasicMaterial({color:0xff3030, transparent:true, opacity:0.85});
+  ho.beams = new THREE.LineSegments(new THREE.BufferGeometry(), ho.beamMat); g.add(ho.beams);
+  ho.uni = { uTime:{value:0}, uCol:{value:new THREE.Color(1,0.2,0.2)}, uAmp:{value:1} };
+  ho.ghost = new THREE.Mesh(new THREE.TorusKnotGeometry(0.06, 0.018, 160, 16), new THREE.ShaderMaterial({ uniforms:ho.uni, transparent:true, depthWrite:false, blending:THREE.AdditiveBlending, side:THREE.DoubleSide,
+    vertexShader:`varying vec3 vN; varying vec3 vW; varying vec3 vV; void main(){ vec4 w = modelMatrix*vec4(position,1.0); vW = w.xyz; vN = normalize(mat3(modelMatrix)*normal); vV = normalize(cameraPosition - w.xyz); gl_Position = projectionMatrix*viewMatrix*w; }`,
+    fragmentShader:`uniform float uTime; uniform vec3 uCol; uniform float uAmp; varying vec3 vN; varying vec3 vW; varying vec3 vV;
+      void main(){ float fr = pow(1.0 - abs(dot(vN, vV)), 2.0); float scan = 0.6 + 0.4*sin(vW.y*420.0 - uTime*6.0); float flick = 0.9 + 0.1*sin(uTime*37.0);
+        gl_FragColor = vec4(uCol*(0.25 + 1.4*fr)*scan*flick*uAmp, (0.2 + 0.8*fr)*uAmp); }` }));
+  ho.ghost.position.set(ho.plateP.x + 0.22, ho.plateP.y + 0.08, ho.plateP.z); g.add(ho.ghost);
+  tag(ho);
+}
+function hoBeams(){
+  const y = BENCH_Y + 0.115, ang = (+$('ang').value)*Math.PI/180, P = ho.plateP;
+  const bs = new THREE.Vector3(-0.2, y, -0.2), src = new THREE.Vector3(-0.35, y, -0.2);
+  const refStart = P.clone().add(new THREE.Vector3(-Math.cos(ang)*0.45, 0, -Math.sin(ang)*0.45)); refStart.y = y + (P.y - y)*0.2;
+  const m = new THREE.Vector3(-0.2, y, 0.25);
+  const pts = [src, bs, bs, refStart, refStart, P, bs, m, m, ho.objP, ho.objP, P];
+  ho.beams.geometry.dispose(); ho.beams.geometry = new THREE.BufferGeometry().setFromPoints(pts);
+}
+function hoDraw(){
+  const c = $('fringe'), {w, h} = fitCanvas(c), g = c.getContext('2d');
+  const N = Math.min(320, w), img = g.createImageData(N, N);
+  const lam = HO.lam/1000, k = 2*Math.PI/lam, th = (+$('ang').value)*Math.PI/180, z0 = (+$('z0').value)*1000, beta = +$('br').value, Wd = +$('zw').value, vib = +$('vib').value/1000;
+  const a = Math.sqrt(beta), V0 = 2*a/(1 + beta), Vv = Math.exp(-2*(2*Math.PI*vib/lam)**2), Vc = V0*Vv;
+  const [r, gg, b] = lamRGB(HO.lam); const kx = k*Math.sin(th);
+  const ox = 0, oy = 0; // window centred on the object's axis
+  for (let j=0;j<N;j++){ const y = (j/N - 0.5)*Wd + oy;
+    for (let i=0;i<N;i++){ const x = (i/N - 0.5)*Wd + ox; const po = k*(Math.sqrt(x*x + y*y + z0*z0) - z0);
+      const I = 0.5*(1 + Vc*Math.cos(kx*x - po)); const p = (j*N + i)*4; const L = 18 + 237*I;
+      img.data[p] = L*r; img.data[p+1] = L*gg; img.data[p+2] = L*b; img.data[p+3] = 255; } }
+  const tmp = document.createElement('canvas'); tmp.width = N; tmp.height = N; tmp.getContext('2d').putImageData(img, 0, 0);
+  g.imageSmoothingEnabled = true; g.drawImage(tmp, 0, 0, w, h);
+  g.fillStyle = 'rgba(13,17,23,0.75)'; g.fillRect(8, h - 30, 130, 22); g.fillStyle = '#e6edf3'; g.font = `${Math.round(12*w/320)}px system-ui`; g.fillText(Wd+' µm across', 14, h - 14);
+  const sp = th > 0 ? lam/Math.sin(th) : Infinity, px = Wd/N;
+  return {sp, Vc, Vv, px, fz: Math.sqrt(lam*z0)};
+}
+function hoUI(){
+  $('o-ang').textContent = (+$('ang').value).toFixed(1)+'°'; $('o-z0').textContent = (+$('z0').value).toFixed(1)+' mm'; $('o-br').textContent = (+$('br').value).toFixed(2);
+  $('o-zw').textContent = $('zw').value+' µm'; $('o-vib').textContent = $('vib').value+' nm';
+  const r = hoDraw();
+  $('r-lsp').textContent = isFinite(r.sp) ? r.sp.toFixed(2)+' µm' : '∞ (in-line)'; $('r-lpm').textContent = isFinite(r.sp) ? Math.round(1000/r.sp).toLocaleString()+' lines/mm' : '—';
+  $('r-con').textContent = (r.Vc*100).toFixed(0)+' %'; $('r-fz').textContent = r.fz.toFixed(0)+' µm';
+  const vib = +$('vib').value;
+  if (r.Vv < 0.3) setStatus($('hStatus'),'bad','Vibration of '+vib+' nm (>'+Math.round(HO.lam/8)+' nm = λ/8) smears the fringes: the hologram will be blank.');
+  else if (r.sp < 2*r.px) setStatus($('hStatus'),'warn','Fringes are finer than this view\u2019s pixels (aliasing). Narrow the plate view to see them.');
+  else if (r.Vc < 0.5) setStatus($('hStatus'),'warn','Low fringe contrast: balance the beams (ratio nearer 1) or reduce vibration.');
+  else setStatus($('hStatus'),'ok','Good recording: '+(r.Vc*100).toFixed(0)+' % contrast. The plate needs at least '+(isFinite(r.sp) ? Math.round(1000/r.sp) : 0)+' lines/mm of resolution.');
+  const [lr, lg, lb] = lamRGB(HO.lam); const col = new THREE.Color(lr, lg, lb);
+  ho.beamMat.color.copy(col); ho.aperture.material.color.copy(col); ho.uni.uCol.value.copy(col); ho.uni.uAmp.value = 0.15 + 0.85*r.Vc;
+  hoBeams();
+}
+['ang','z0','br','zw','vib'].forEach(id => $(id).addEventListener('input', hoUI));
+segSel('laser', b => { HO.lam = +b.dataset.l; hoUI(); });
+
+/* ---------- navigation ---------- */
+let active = 'printer', fly = null;
+const OVER = { cam: new THREE.Vector3(1.5, 5.2, 8.2), tgt: new THREE.Vector3(0, 0.6, 0) };
+function flyTo(cam, tgt){ fly = { c0: camera.position.clone(), t0: controls.target.clone(), c1: cam.clone(), t1: tgt.clone(), k:0, start: performance.now() }; }
+function select(key, move = true){
+  active = key;
+  document.querySelectorAll('.picker button').forEach(b => b.classList.toggle('on', b.dataset.st === key));
+  document.querySelectorAll('.panel').forEach(p => p.classList.toggle('on', p.id === 'p-'+key));
+  if (move){ const s = stations[key]; flyTo(s.cam, s.tgt); }
+  Object.values(stations).forEach(s => s.label.material.color.setHex(s.key === key ? 0x9cc8ff : 0xffffff));
+  refreshActive();
+}
+function refreshActive(){ ({printer:prUI, micro:miUI, arm:armUI, cent:ceUI, scope:scUI, holo:hoUI})[active](); }
+document.querySelectorAll('.picker button').forEach(b => b.addEventListener('click', () => select(b.dataset.st)));
+$('overview').addEventListener('click', () => flyTo(OVER.cam, OVER.tgt));
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(); let downAt = null;
+canvas.addEventListener('pointerdown', e => downAt = {x:e.clientX, y:e.clientY});
+canvas.addEventListener('pointerup', e => {
+  if (!downAt || Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) > 6) return;
+  const r = canvas.getBoundingClientRect(); ndc.set((e.clientX - r.left)/r.width*2 - 1, -(e.clientY - r.top)/r.height*2 + 1);
+  ray.setFromCamera(ndc, camera); const hit = ray.intersectObjects(scene.children, true).find(h => h.object.userData.station);
+  if (hit) select(hit.object.userData.station);
+});
+canvas.addEventListener('pointermove', e => {
+  if (e.buttons) return; const r = canvas.getBoundingClientRect(); ndc.set((e.clientX - r.left)/r.width*2 - 1, -(e.clientY - r.top)/r.height*2 + 1);
+  ray.setFromCamera(ndc, camera); canvas.style.cursor = ray.intersectObjects(scene.children, true).some(h => h.object.userData.station) ? 'pointer' : 'grab';
+});
+function resize(){ const r = canvas.parentElement.getBoundingClientRect(); renderer.setSize(r.width, r.height, false); camera.aspect = r.width/Math.max(1, r.height); camera.updateProjectionMatrix(); }
+new ResizeObserver(() => { resize(); refreshActive(); }).observe(canvas.parentElement);
+camera.position.copy(OVER.cam); controls.target.copy(OVER.tgt); resize();
+prUI(); miUI(); armUI(); ceUI(); scUI(); hoUI(); select('printer', false);
+setTimeout(() => select('printer'), 600);
+
+const clock = new THREE.Clock(); let uiT = 0;
+function loop(){
+  const dt = Math.min(0.05, clock.getDelta());
+  prStep(dt); armStep(dt); ceStep(dt);
+  ho.uni.uTime.value += dt; ho.ghost.rotation.y += dt*0.6; ho.obj.rotation.y += dt*0.3;
+  const sd = scDraw(dt);
+  if (fly){ fly.k = Math.min(1, (performance.now() - fly.start)/750); const e = fly.k < 0.5 ? 2*fly.k*fly.k : 1 - (-2*fly.k + 2)**2/2;
+    camera.position.lerpVectors(fly.c0, fly.c1, e); controls.target.lerpVectors(fly.t0, fly.t1, e); if (fly.k >= 1) fly = null; }
+  uiT += dt;
+  if (uiT > 0.12){ uiT = 0; if (active === 'printer') prUI(); if (active === 'arm') armUI(); if (active === 'cent') ceUI(); }
+  controls.update(); renderer.render(scene, camera); requestAnimationFrame(loop);
+}
+window.__lab = { P, A, C, S, HO, MI, select, stations };
+loop();
+</script>
+<script>
+(function(){
+  var l=document.createElement('link');l.rel='stylesheet';l.href='https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css';document.head.appendChild(l);
+  var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js';
+  s.onload=function(){var a=document.createElement('script');a.src='https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js';
+    a.onload=function(){renderMathInElement(document.querySelector('aside'),{delimiters:[{left:'\\(',right:'\\)',display:false}],throwOnError:false});};document.head.appendChild(a);};
+  document.head.appendChild(s);
+})();
+</script>
+</body>
+</html>
