@@ -19,5 +19,12 @@
     "summary": "Drag and rotate mirrors and a dispersive prism on an optical table to steer a 650 nm laser into a detector, with real Snell refraction, Sellmeier dispersion and Fresnel losses.",
     "category": "Optics",
     "date": "2026-11-27"
+  },
+  {
+    "slug": "field-and-particle",
+    "title": "Field & Particle",
+    "summary": "Stir a Navier–Stokes dye fluid, build a CMS-style dimuon mass spectrum event by event, and watch a quantum wave packet tunnel through a barrier.",
+    "category": "Physics",
+    "date": "2026-11-27"
   }
 ]
