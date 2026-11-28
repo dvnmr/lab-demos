@@ -1,1 +1,9 @@
-[]
+[
+  {
+    "slug": "tesla-workshop",
+    "title": "Tesla Workshop",
+    "summary": "Tune a resonant Tesla coil until streamers fly, drive the Wardenclyffe tower across frequencies to see why wireless power failed, and load a three-phase induction motor to watch slip and torque in 3D.",
+    "category": "Electricity & Magnetism",
+    "date": "2026-11-27"
+  }
+]

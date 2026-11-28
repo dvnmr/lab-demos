@@ -1,0 +1,658 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Tesla Workshop · Interactive Lab Demos</title>
+<meta name="description" content="Interactive 3D Tesla workshop: tune a resonant Tesla coil, drive the Wardenclyffe tower, and load a three-phase induction motor.">
+<style>
+:root{--bg:#0d1117;--card:#161b22;--card2:#1c232c;--line:#30363d;--fg:#e6edf3;--mut:#9da7b3;--acc:#58a6ff;--arc:#b9a7ff;--cu:#d58a4a;--ok:#3fb950;--warn:#d29922;--bad:#f85149}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font:14px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+a{color:var(--acc)}
+.app{display:grid;grid-template-rows:auto 1fr;height:100dvh}
+header{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:10px 16px;border-bottom:1px solid var(--line);background:#0d1117ee}
+header .back{font-size:13px;text-decoration:none;color:var(--mut);white-space:nowrap}
+header .back:hover{color:var(--acc)}
+header h1{font-size:16px;margin:0;font-weight:650;letter-spacing:.01em}
+header h1 span{color:var(--mut);font-weight:400}
+.tabs{display:flex;gap:4px;margin-left:auto;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:3px}
+.tabs button{all:unset;cursor:pointer;padding:6px 12px;border-radius:7px;color:var(--mut);font-size:13px;white-space:nowrap}
+.tabs button[aria-selected=true]{background:var(--card2);color:var(--fg);box-shadow:inset 0 0 0 1px var(--line)}
+.tabs button:focus-visible{outline:2px solid var(--acc)}
+.body{display:grid;grid-template-columns:1fr 360px;min-height:0}
+.stage{position:relative;min-height:0;overflow:hidden}
+#gl{display:block;width:100%;height:100%;touch-action:none}
+.badge{position:absolute;left:12px;top:12px;background:#0d1117cc;border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:12px;color:var(--mut);pointer-events:none;max-width:calc(100% - 24px)}
+.badge b{color:var(--warn);font-weight:600}
+.hint{position:absolute;right:12px;bottom:12px;font-size:12px;color:var(--mut);background:#0d1117aa;padding:4px 8px;border-radius:6px;pointer-events:none}
+aside{border-left:1px solid var(--line);overflow-y:auto;padding:14px 14px 28px;background:var(--card)}
+.panel{display:none}.panel.on{display:block}
+h2{font-size:15px;margin:0 0 4px}
+.sub{color:var(--mut);font-size:12.5px;margin:0 0 12px}
+.ctl{margin:10px 0}
+.ctl label{display:flex;justify-content:space-between;font-size:12.5px;color:var(--mut);margin-bottom:3px}
+.ctl label output{color:var(--fg);font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--acc);height:22px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.btn{all:unset;cursor:pointer;font-size:12.5px;padding:6px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card2);color:var(--fg)}
+.btn:hover{border-color:var(--acc)}.btn:focus-visible{outline:2px solid var(--acc)}
+.btn.on{border-color:var(--ok);color:var(--ok)}
+.seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{all:unset;cursor:pointer;padding:5px 12px;font-size:12.5px;color:var(--mut)}
+.seg button.on{background:var(--card2);color:var(--fg)}
+.readout{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:12px 0}
+.readout div{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 8px}
+.readout small{display:block;color:var(--mut);font-size:11px}
+.readout span{font-variant-numeric:tabular-nums;font-size:14px;font-weight:600}
+.status{font-size:12.5px;padding:7px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);margin:8px 0}
+.status.ok{border-color:#3fb95066;color:var(--ok)}.status.warn{border-color:#d2992266;color:var(--warn)}.status.bad{border-color:#f8514966;color:var(--bad)}
+canvas.scope{width:100%;height:130px;display:block;background:#0a0e13;border:1px solid var(--line);border-radius:8px;margin-top:6px}
+.cap{font-size:11.5px;color:var(--mut);margin-top:4px}
+details{margin-top:14px;border-top:1px solid var(--line);padding-top:10px}
+summary{cursor:pointer;font-weight:600;font-size:13px}
+details p,details li{color:var(--mut);font-size:12.5px}
+details ul{padding-left:18px;margin:6px 0}
+code{font-size:12px;background:var(--bg);padding:1px 4px;border-radius:4px;color:var(--fg)}
+.safety{margin-top:14px;font-size:12px;color:var(--mut);border:1px solid #d2992255;background:#d299220d;border-radius:8px;padding:8px 10px}
+.safety b{color:var(--warn)}
+@media (max-width:860px){
+  .app{height:auto;min-height:100dvh}
+  .body{grid-template-columns:1fr}
+  .stage{height:56vh;min-height:320px}
+  aside{border-left:0;border-top:1px solid var(--line);overflow:visible}
+  .tabs{margin-left:0;width:100%}
+  .tabs button{flex:1;text-align:center;padding:6px 4px}
+  .hint{display:none}
+}
+</style>
+<script type="importmap">
+{"imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+}}
+</script>
+</head>
+<body>
+<div class="app">
+<header>
+  <a class="back" href="../../">&larr; Back to all demos</a>
+  <h1>Tesla Workshop <span>· resonance, radio &amp; rotating fields</span></h1>
+  <nav class="tabs" role="tablist" aria-label="Workshop stations">
+    <button role="tab" aria-selected="true" data-tab="coil">Tesla coil</button>
+    <button role="tab" aria-selected="false" data-tab="tower">Wardenclyffe</button>
+    <button role="tab" aria-selected="false" data-tab="motor">Induction motor</button>
+  </nav>
+</header>
+<div class="body">
+  <div class="stage">
+    <canvas id="gl" aria-label="3D workshop scene"></canvas>
+    <div class="badge" id="badge"><b>Visual simulation</b> · simplified physics, not an engineering tool</div>
+    <div class="hint">Drag to orbit · scroll / pinch to zoom</div>
+  </div>
+  <aside>
+    <!-- TESLA COIL -->
+    <section class="panel on" id="p-coil">
+      <h2>Resonant Tesla coil</h2>
+      <p class="sub">Tune the primary tank circuit to the secondary's natural frequency. Matched resonators pass energy back and forth; the secondary's huge inductance turns it into very high voltage.</p>
+      <div class="ctl"><label>Primary tap (turns) <output id="o-turns"></output></label><input type="range" id="turns" min="4" max="14" step="0.05" value="8"></div>
+      <div class="ctl"><label>Primary capacitor C₁ <output id="o-c1"></output></label><input type="range" id="c1" min="5" max="60" step="0.5" value="20"></div>
+      <div class="ctl"><label>Top-load size <output id="o-top"></output></label><input type="range" id="top" min="6" max="30" step="0.5" value="12"></div>
+      <div class="ctl"><label>Coupling k <output id="o-k"></output></label><input type="range" id="k" min="0.04" max="0.3" step="0.005" value="0.13"></div>
+      <div class="ctl"><label>Supply voltage V₁ <output id="o-v1"></output></label><input type="range" id="v1" min="4" max="15" step="0.1" value="12"></div>
+      <div class="row"><button class="btn on" id="coilPower">Power: ON</button><button class="btn" id="autotune">Auto-tune primary</button></div>
+      <div class="readout">
+        <div><small>Primary f₁</small><span id="r-f1"></span></div>
+        <div><small>Secondary f₂</small><span id="r-f2"></span></div>
+        <div><small>Energy transfer</small><span id="r-F"></span></div>
+        <div><small>Peak output (est.)</small><span id="r-vout"></span></div>
+        <div><small>Transfer time</small><span id="r-tt"></span></div>
+        <div><small>Streamer length</small><span id="r-len"></span></div>
+      </div>
+      <div class="status" id="coilStatus"></div>
+      <canvas class="scope" id="scopeCoil"></canvas>
+      <div class="cap">Virtual scope: primary current (copper) and secondary voltage (violet) envelopes after the spark gap fires.</div>
+      <details open><summary>The science</summary>
+        <p>Each side is an LC resonator with \(f = 1/(2\pi\sqrt{LC})\). Here the primary inductance is \(L_1 \approx 0.3\,n^2\) µH for an \(n\)-turn flat spiral, the secondary is fixed at \(L_2 = 30\) mH and its capacitance is the top-load plus 8 pF of self-capacitance.</p>
+        <ul>
+          <li>Ideal voltage gain comes from energy conservation: \(V_2/V_1 = \sqrt{L_2/L_1}\).</li>
+          <li>Coupled-mode theory: with coupling rate \(\kappa = \pi k f_0\) and detuning \(\Delta = \pi(f_1 - f_2)\), the fraction of energy that reaches the secondary is \(F = \kappa^2/(\kappa^2+\Delta^2)\), and it arrives after \(t^* = \pi / (2\sqrt{\kappa^2+\Delta^2})\).</li>
+          <li>The spark gap is lossy (primary Q ≈ 20), so a slow transfer bleeds energy; a faster transfer (higher k) helps until the secondary flashes over to the primary.</li>
+          <li>Streamer length uses a rough 0.4 MV/m for long air streamers.</li>
+        </ul>
+      </details>
+    </section>
+
+    <!-- WARDENCLYFFE -->
+    <section class="panel" id="p-tower">
+      <h2>Wardenclyffe tower</h2>
+      <p class="sub">Tesla's 57 m (187 ft) tower on Long Island (1901–1917) was meant to send power and messages through the Earth. Drive it at different frequencies and see what the physics says.</p>
+      <div class="ctl"><label>Drive frequency <output id="o-ft"></output></label><input type="range" id="ft" min="0" max="6" step="0.01" value="4.3"></div>
+      <div class="ctl"><label>Receiver distance <output id="o-dist"></output></label><input type="range" id="dist" min="1" max="1000" step="1" value="40"></div>
+      <div class="row"><div class="seg" id="presets"><button data-f="7.83">7.83 Hz</button><button data-f="150000">150 kHz</button><button data-f="1300000">1.3 MHz</button></div></div>
+      <div class="readout">
+        <div><small>Wavelength λ</small><span id="r-lam"></span></div>
+        <div><small>Tower height / λ</small><span id="r-hl"></span></div>
+        <div><small>Radiation resistance</small><span id="r-rr"></span></div>
+        <div><small>Radiation efficiency</small><span id="r-eta"></span></div>
+        <div><small>Waves around Earth</small><span id="r-earth"></span></div>
+        <div><small>Field at receiver</small><span id="r-field"></span></div>
+      </div>
+      <div class="status" id="towerStatus"></div>
+      <canvas class="scope" id="scopeTower"></canvas>
+      <div class="cap">Relative ground-wave field strength vs distance (log scale). The dot is your receiver.</div>
+      <details open><summary>The science</summary>
+        <ul>
+          <li>Wavelength \(\lambda = c/f\). A vertical mast much shorter than \(\lambda/4\) is "electrically short" and radiates poorly.</li>
+          <li>For a top-loaded short monopole of height \(h\) (the dome acts as a capacitive hat), \(R_{rad} \approx 160\pi^2 (h/\lambda)^2\) Ω. With about 5 Ω of ground and conductor loss, efficiency is \(R_{rad}/(R_{rad}+R_{loss})\).</li>
+          <li>The Earth–ionosphere cavity resonates at the Schumann frequencies, ideally \(f_n = \frac{c}{2\pi R}\sqrt{n(n+1)}\); measured values are about 7.83, 14.3 and 20.8 Hz. At 7.83 Hz the wavelength is about one Earth circumference, but a 57 m tower is a vanishing fraction of it.</li>
+          <li>Ground-wave field falls roughly as \(e^{-\alpha d}/d\), with losses rising with frequency. That is why wireless <em>power</em> over continental distances never worked, while wireless <em>signals</em> (radio) did.</li>
+        </ul>
+        <p>The ripples on the ground are drawn at a visual scale; the readouts use real values.</p>
+      </details>
+    </section>
+
+    <!-- INDUCTION MOTOR -->
+    <section class="panel" id="p-motor">
+      <h2>Three-phase induction motor</h2>
+      <p class="sub">Three coil sets fed 120° apart create a magnetic field that rotates. The rotor is dragged along, always slipping slightly behind; the slip is what induces its current.</p>
+      <div class="ctl"><label>Supply frequency <output id="o-fm"></output></label><input type="range" id="fm" min="5" max="60" step="0.5" value="60"></div>
+      <div class="ctl"><label>Load torque <output id="o-load"></output></label><input type="range" id="load" min="0" max="70" step="0.5" value="15"></div>
+      <div class="ctl"><label>Rotor resistance (breakdown slip sₘ) <output id="o-sm"></output></label><input type="range" id="sm" min="0.05" max="0.8" step="0.01" value="0.18"></div>
+      <div class="ctl"><label>Visual slow-motion <output id="o-slow"></output></label><input type="range" id="slow" min="1" max="200" step="1" value="60"></div>
+      <div class="row">
+        <div class="seg" id="poles"><button data-p="2">2-pole</button><button data-p="4" class="on">4-pole</button><button data-p="6">6-pole</button></div>
+        <button class="btn on" id="motorPower">Power: ON</button>
+      </div>
+      <div class="readout">
+        <div><small>Synchronous speed</small><span id="r-ns"></span></div>
+        <div><small>Rotor speed</small><span id="r-nr"></span></div>
+        <div><small>Slip</small><span id="r-slip"></span></div>
+        <div><small>Motor torque</small><span id="r-tq"></span></div>
+        <div><small>Rotor current freq.</small><span id="r-fr"></span></div>
+        <div><small>Shaft power</small><span id="r-pw"></span></div>
+      </div>
+      <div class="status" id="motorStatus"></div>
+      <canvas class="scope" id="scopeMotor"></canvas>
+      <div class="cap">Torque–speed curve (violet), load line (grey) and the live operating point.</div>
+      <details open><summary>The science</summary>
+        <ul>
+          <li>Phase currents \(i_a, i_b, i_c = I\cos(\omega t - m\cdot 120°)\) in coils spaced 120° electrical apart sum to a field of constant magnitude that turns at the synchronous speed \(n_s = 120 f / P\) rpm.</li>
+          <li>Slip \(s = (n_s - n_r)/n_s\). The rotor bars see a field changing at \(s f\), which induces the currents that make torque. At \(s = 0\) there is no torque, so the rotor can never quite catch the field.</li>
+          <li>Torque follows Kloss's formula \(T = \dfrac{2T_{max}}{s/s_m + s_m/s}\) with \(T_{max} = 55\) N·m. Higher rotor resistance moves the peak toward standstill: more starting torque, more slip.</li>
+          <li>Rotor dynamics: \(J\,d\omega/dt = T - T_{load} - b\omega\), with \(J = 0.06\) kg·m². Push the load above the peak and the motor stalls.</li>
+        </ul>
+      </details>
+    </section>
+
+    <div class="safety"><b>Safety:</b> this is a visual simulation. Real Tesla coils, high-voltage supplies and mains-powered motors can kill; build or operate them only with qualified supervision and proper interlocks.</div>
+  </aside>
+</div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+const $ = id => document.getElementById(id);
+const canvas = $('gl');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const camera = new THREE.PerspectiveCamera(45, 1, 0.05, 5000);
+const controls = new OrbitControls(camera, canvas);
+controls.enableDamping = true;
+const composer = new EffectComposer(renderer);
+const renderPass = new RenderPass(new THREE.Scene(), camera);
+composer.addPass(renderPass);
+const bloom = new UnrealBloomPass(new THREE.Vector2(512, 512), 0.9, 0.5, 0.82);
+composer.addPass(bloom);
+composer.addPass(new OutputPass());
+
+const fmtF = f => f >= 1e6 ? (f/1e6).toFixed(2)+' MHz' : f >= 1e3 ? (f/1e3).toFixed(1)+' kHz' : f.toFixed(2)+' Hz';
+const fmtL = m => m >= 1e3 ? (m/1e3).toFixed(m>=1e5?0:1)+' km' : m >= 1 ? m.toFixed(1)+' m' : (m*100).toFixed(0)+' cm';
+function setStatus(el, cls, txt){ el.className = 'status ' + cls; el.textContent = txt; }
+function floorAndLights(scene, size, color){
+  scene.background = new THREE.Color(0x0b0f14);
+  scene.add(new THREE.HemisphereLight(0x9fb4d0, 0x1a1410, 0.55));
+  const d = new THREE.DirectionalLight(0xffffff, 1.4);
+  d.position.set(size*0.6, size*1.2, size*0.5); d.castShadow = true;
+  d.shadow.mapSize.set(1024,1024);
+  const s = size*1.2; Object.assign(d.shadow.camera, {left:-s,right:s,top:s,bottom:-s,near:0.1,far:size*5});
+  scene.add(d);
+}
+function prepScope(c){
+  const r = c.getBoundingClientRect(); const dpr = Math.min(devicePixelRatio,2);
+  const w = Math.max(10, Math.round(r.width*dpr)), h = Math.max(10, Math.round(r.height*dpr));
+  if (c.width !== w || c.height !== h){ c.width = w; c.height = h; }
+  const g = c.getContext('2d'); g.setTransform(1,0,0,1,0,0); g.clearRect(0,0,w,h);
+  g.strokeStyle = '#1d2630'; g.lineWidth = 1;
+  for (let i=1;i<8;i++){ g.beginPath(); g.moveTo(i*w/8,0); g.lineTo(i*w/8,h); g.stroke(); }
+  for (let i=1;i<4;i++){ g.beginPath(); g.moveTo(0,i*h/4); g.lineTo(w,i*h/4); g.stroke(); }
+  return {g,w,h,dpr};
+}
+
+/* =============== TESLA COIL =============== */
+const coil = { scene: new THREE.Scene(), cam:[2.6,1.9,2.9], target:[0,0.85,0] };
+floorAndLights(coil.scene, 3);
+{
+  const S = coil.scene;
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(6, 64), new THREE.MeshStandardMaterial({color:0x151a20, roughness:0.95}));
+  floor.rotation.x = -Math.PI/2; floor.receiveShadow = true; S.add(floor);
+  const grid = new THREE.PolarGridHelper(5, 12, 10, 64, 0x223040, 0x18222c); grid.position.y = 0.002; S.add(grid);
+  const wood = new THREE.MeshStandardMaterial({color:0x3a2a1e, roughness:0.8});
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.55,0.6,0.12,48), wood); base.position.y = 0.06; base.castShadow = base.receiveShadow = true; S.add(base);
+  // capacitor bank + spark gap
+  const capMat = new THREE.MeshStandardMaterial({color:0x2b3a4a, roughness:0.5, metalness:0.2});
+  for (let i=0;i<3;i++){ const c = new THREE.Mesh(new THREE.BoxGeometry(0.16,0.22,0.12), capMat); c.position.set(-0.95, 0.11, -0.25+i*0.18); c.castShadow = true; S.add(c); }
+  const gapMat = new THREE.MeshStandardMaterial({color:0xb8c0c8, metalness:0.9, roughness:0.25});
+  for (const x of [-0.85,-0.75]){ const b = new THREE.Mesh(new THREE.SphereGeometry(0.035,24,16), gapMat); b.position.set(x,0.3,0.32); S.add(b); }
+  coil.gapGlow = new THREE.Mesh(new THREE.SphereGeometry(0.03,16,12), new THREE.MeshBasicMaterial({color:0xcfc4ff}));
+  coil.gapGlow.position.set(-0.8,0.3,0.32); S.add(coil.gapGlow);
+  // flat spiral primary (copper tube)
+  const pts = []; const turns = 14, r0 = 0.2, r1 = 0.5;
+  for (let i=0;i<=turns*64;i++){ const t = i/(turns*64); const a = t*turns*Math.PI*2; const r = r0+(r1-r0)*t; pts.push(new THREE.Vector3(Math.cos(a)*r, 0.16+t*0.04, Math.sin(a)*r)); }
+  const prim = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 1400, 0.008, 8), new THREE.MeshStandardMaterial({color:0xd58a4a, metalness:0.9, roughness:0.3, emissive:0x2a1000}));
+  prim.castShadow = true; S.add(prim); coil.prim = prim;
+  // tap clip
+  coil.tap = new THREE.Mesh(new THREE.SphereGeometry(0.022,16,12), new THREE.MeshStandardMaterial({color:0xf85149, emissive:0x400000}));
+  S.add(coil.tap); coil.spiral = {r0,r1,turns};
+  // secondary with winding texture
+  const tc = document.createElement('canvas'); tc.width = 64; tc.height = 1024; const tg = tc.getContext('2d');
+  tg.fillStyle = '#6a3d1e'; tg.fillRect(0,0,64,1024);
+  for (let y=0;y<1024;y+=4){ tg.fillStyle = y%8? '#c27a3e':'#e09a5a'; tg.fillRect(0,y,64,2); }
+  const tex = new THREE.CanvasTexture(tc); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(1,3); tex.colorSpace = THREE.SRGBColorSpace;
+  const sec = new THREE.Mesh(new THREE.CylinderGeometry(0.11,0.11,1.1,48,1,true), new THREE.MeshStandardMaterial({map:tex, metalness:0.6, roughness:0.4}));
+  sec.position.y = 0.2+0.55; sec.castShadow = true; S.add(sec);
+  const cap1 = new THREE.Mesh(new THREE.CylinderGeometry(0.115,0.115,0.03,48), new THREE.MeshStandardMaterial({color:0x222222})); cap1.position.y = 1.3; S.add(cap1);
+  // toroid
+  coil.toroid = new THREE.Mesh(new THREE.TorusGeometry(1,0.32,32,96), new THREE.MeshStandardMaterial({color:0xd0d6dc, metalness:1, roughness:0.22}));
+  coil.toroid.rotation.x = Math.PI/2; coil.toroid.castShadow = true; S.add(coil.toroid);
+  coil.breakout = new THREE.Mesh(new THREE.ConeGeometry(0.012,0.08,12), gapMat); S.add(coil.breakout);
+  // grounded strike rod
+  const rodMat = new THREE.MeshStandardMaterial({color:0x8a949e, metalness:0.9, roughness:0.3});
+  coil.rodPos = new THREE.Vector3(1.0, 0, -0.3);
+  const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.015,0.015,1.4,16), rodMat); rod.position.set(coil.rodPos.x,0.7,coil.rodPos.z); rod.castShadow = true; S.add(rod);
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(0.05,24,16), rodMat); ball.position.set(coil.rodPos.x,1.42,coil.rodPos.z); S.add(ball);
+  coil.rodTip = ball.position.clone();
+  const rodBase = new THREE.Mesh(new THREE.CylinderGeometry(0.12,0.14,0.04,32), rodMat); rodBase.position.set(coil.rodPos.x,0.02,coil.rodPos.z); S.add(rodBase);
+  // sparks
+  coil.sparkGeo = new THREE.BufferGeometry();
+  coil.sparkPos = new Float32Array(6*4000);
+  coil.sparkGeo.setAttribute('position', new THREE.BufferAttribute(coil.sparkPos,3));
+  coil.sparks = new THREE.LineSegments(coil.sparkGeo, new THREE.LineBasicMaterial({color:0xd8ccff, transparent:true, opacity:0.95, blending:THREE.AdditiveBlending, depthWrite:false}));
+  coil.sparks.frustumCulled = false; S.add(coil.sparks);
+  coil.light = new THREE.PointLight(0xa58cff, 0, 6, 1.5); S.add(coil.light);
+}
+const cs = { on:true, nextBurst:0 };
+function coilModel(){
+  const n = +$('turns').value, C1 = +$('c1').value*1e-9, Ctop = +$('top').value*1e-12, k = +$('k').value, V1 = +$('v1').value*1e3;
+  const L1 = 0.3e-6*n*n, L2 = 30e-3, C2 = Ctop + 8e-12;
+  const f1 = 1/(2*Math.PI*Math.sqrt(L1*C1)), f2 = 1/(2*Math.PI*Math.sqrt(L2*C2)), f0 = Math.sqrt(f1*f2);
+  const kap = Math.PI*k*f0, del = Math.PI*(f1-f2), Om = Math.hypot(kap, del);
+  const F = kap*kap/(Om*Om), tt = Math.PI/(2*Om);
+  const Q1 = 20, loss = Math.exp(-(2*Math.PI*f0*tt)/(2*Q1));
+  const race = k > 0.2 ? Math.max(0.35, 1-(k-0.2)*5) : 1;
+  const Vout = cs.on ? V1*Math.sqrt(L2/L1)*Math.sqrt(F)*loss*race : 0;
+  const len = Vout/4e5;
+  return {n,C1,Ctop,k,V1,L1,L2,C2,f1,f2,f0,kap,Om,F,tt,Q1,loss,race,Vout,len};
+}
+function coilUI(){
+  const m = coilModel();
+  $('o-turns').textContent = m.n.toFixed(2)+' (L₁ '+(m.L1*1e6).toFixed(1)+' µH)';
+  $('o-c1').textContent = (m.C1*1e9).toFixed(1)+' nF';
+  $('o-top').textContent = (m.Ctop*1e12).toFixed(1)+' pF';
+  $('o-k').textContent = m.k.toFixed(3);
+  $('o-v1').textContent = (m.V1/1e3).toFixed(1)+' kV';
+  $('r-f1').textContent = fmtF(m.f1); $('r-f2').textContent = fmtF(m.f2);
+  $('r-F').textContent = (m.F*100).toFixed(0)+' %';
+  $('r-vout').textContent = (m.Vout/1e3).toFixed(0)+' kV';
+  $('r-tt').textContent = (m.tt*1e6).toFixed(1)+' µs';
+  $('r-len').textContent = fmtL(m.len);
+  const det = Math.abs(m.f1-m.f2)/m.f2;
+  if (!cs.on) setStatus($('coilStatus'),'warn','Power is off. The primary capacitor is not charging.');
+  else if (m.k > 0.2) setStatus($('coilStatus'),'bad','Coupling too tight: racing sparks run down the secondary and waste energy. Back off k.');
+  else if (det < 0.03) setStatus($('coilStatus'),'ok','In tune (within '+(det*100).toFixed(1)+' %). Nearly all energy reaches the top-load.');
+  else setStatus($('coilStatus'),'warn',(m.f1>m.f2?'Primary too high':'Primary too low')+' by '+(det*100).toFixed(0)+' %. '+(m.f1>m.f2?'Add turns or capacitance.':'Remove turns or capacitance.'));
+  // tap marker position
+  const {r0,r1,turns} = coil.spiral; const t = m.n/turns; const a = t*turns*Math.PI*2; const r = r0+(r1-r0)*t;
+  coil.tap.position.set(Math.cos(a)*r, 0.16+t*0.04+0.015, Math.sin(a)*r);
+  // toroid size scales with top-load capacitance
+  const R = 0.08 + m.Ctop*1e12*0.0085; coil.toroid.scale.set(R, R, R*0.9);
+  coil.toroid.position.y = 1.32 + R*0.32; coil.breakout.position.set(R*1.25,coil.toroid.position.y+0.02,0);
+  coil.breakout.rotation.z = -Math.PI/2;
+  coil.m = m;
+}
+function bolt(out, idx, a, b, depth, rough){
+  if (idx >= out.length/6 - 2) return idx;
+  const len = a.distanceTo(b);
+  if (depth <= 0 || len < 0.025){ out.set([a.x,a.y,a.z,b.x,b.y,b.z], idx*6); return idx+1; }
+  const mid = a.clone().lerp(b,0.5);
+  mid.x += (Math.random()-0.5)*len*rough; mid.y += (Math.random()-0.5)*len*rough; mid.z += (Math.random()-0.5)*len*rough;
+  idx = bolt(out, idx, a, mid, depth-1, rough);
+  idx = bolt(out, idx, mid, b, depth-1, rough);
+  if (Math.random() < 0.18 && depth > 2){
+    const dir = b.clone().sub(a).normalize().add(new THREE.Vector3((Math.random()-0.5)*1.6,(Math.random()-0.5)*1.2,(Math.random()-0.5)*1.6)).normalize();
+    idx = bolt(out, idx, mid, mid.clone().addScaledVector(dir, len*0.45*Math.random()), depth-2, rough);
+  }
+  return idx;
+}
+function coilFrame(t, dt){
+  const m = coil.m;
+  if (t > cs.nextBurst){
+    cs.nextBurst = t + 0.045 + Math.random()*0.05;
+    let idx = 0;
+    if (m.len > 0.02){
+      const R = coil.toroid.scale.x; const y = coil.toroid.position.y;
+      const nb = 2 + Math.floor(Math.random()*3);
+      const toRod = coil.rodTip.distanceTo(new THREE.Vector3(R*1.3, y, 0)) < m.len*1.05;
+      for (let i=0;i<nb;i++){
+        const start = new THREE.Vector3(R*1.3, y+0.02, 0);
+        let end;
+        if (toRod && Math.random() < 0.6) end = coil.rodTip.clone().add(new THREE.Vector3(0,0.03,0));
+        else {
+          const az = Math.random()*Math.PI*2, el = (Math.random()-0.35)*1.1;
+          const L = m.len*(0.45+Math.random()*0.55);
+          start.set(Math.cos(az)*R*1.3, y+0.02, Math.sin(az)*R*1.3);
+          end = start.clone().add(new THREE.Vector3(Math.cos(az)*Math.cos(el), Math.sin(el), Math.sin(az)*Math.cos(el)).multiplyScalar(L));
+          end.y = Math.max(0.05, end.y);
+        }
+        idx = bolt(coil.sparkPos, idx, start, end, 7, 0.55);
+      }
+    }
+    coil.sparkPos.fill(0, idx*6);
+    coil.sparkGeo.setDrawRange(0, idx*2);
+    coil.sparkGeo.attributes.position.needsUpdate = true;
+    coil.light.position.set(0, coil.toroid.position.y+0.2, 0);
+  }
+  const flick = m.len > 0.02 ? (0.6+Math.random()*0.8) : 0;
+  coil.light.intensity = flick * Math.min(1.6, m.len*3);
+  coil.sparks.material.opacity = m.len > 0.02 ? 0.7+Math.random()*0.3 : 0;
+  coil.gapGlow.visible = cs.on && Math.random() > 0.3;
+  coil.prim.material.emissiveIntensity = cs.on ? 0.6 + 0.4*Math.random() : 0;
+}
+function coilScope(){
+  const m = coil.m; const {g,w,h,dpr} = prepScope($('scopeCoil'));
+  const T = Math.max(m.tt*3.2, 4/m.f0), N = Math.min(1400, w);
+  const tau = m.Q1/(Math.PI*m.f0);
+  const amp = cs.on ? 1 : 0;
+  const draw = (fn, col) => { g.strokeStyle = col; g.lineWidth = 1.2*dpr; g.beginPath();
+    for (let i=0;i<=N;i++){ const t = i/N*T; const y = fn(t); const px = i/N*w, py = h/2 - y*h*0.42; i ? g.lineTo(px,py) : g.moveTo(px,py); } g.stroke(); };
+  const carrier = t => Math.sin(2*Math.PI*Math.min(m.f0*T, 60)/T*t); // carrier drawn at a readable density
+  draw(t => amp*Math.exp(-t/(2*tau))*Math.sqrt(1-m.F*Math.sin(m.Om*t)**2)*carrier(t), '#d58a4a');
+  draw(t => amp*Math.exp(-t/(2*tau))*Math.sqrt(m.F)*Math.abs(Math.sin(m.Om*t))*carrier(t+0.25/m.f0)*m.race, '#b9a7ff');
+  g.fillStyle = '#9da7b3'; g.font = (11*dpr)+'px system-ui'; g.fillText('0', 4*dpr, h-4*dpr); g.fillText((T*1e6).toFixed(0)+' µs', w-48*dpr, h-4*dpr);
+}
+
+/* =============== WARDENCLYFFE =============== */
+const tower = { scene: new THREE.Scene(), cam:[95,62,120], target:[0,26,0] };
+floorAndLights(tower.scene, 80);
+{
+  const S = tower.scene;
+  tower.scene.fog = new THREE.Fog(0x0b0f14, 220, 700);
+  tower.uni = { uTime:{value:0}, uK:{value:0.2}, uAmp:{value:1}, uDamp:{value:0.004} };
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(1400,1400,1,1), new THREE.ShaderMaterial({
+    uniforms: tower.uni,
+    vertexShader:`varying vec2 vP; void main(){ vP = position.xy; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
+    fragmentShader:`uniform float uTime,uK,uAmp,uDamp; varying vec2 vP;
+      void main(){ float r = length(vP); float w = sin(uK*r - uTime)*uAmp*exp(-uDamp*r)*clamp(30.0/(r+10.0),0.0,1.0);
+        vec3 base = vec3(0.06,0.08,0.075); vec3 hi = vec3(0.35,0.62,1.0);
+        float g = smoothstep(0.0,1.0,max(w,0.0));
+        float lines = 1.0 - smoothstep(0.0,0.06,abs(fract(vP.x/20.0)-0.5)*abs(fract(vP.y/20.0)-0.5)*4.0);
+        vec3 c = base + hi*g*0.55 + vec3(0.06)*lines*0.4;
+        float fade = 1.0 - smoothstep(350.0,700.0,r);
+        gl_FragColor = vec4(c*fade + vec3(0.043,0.059,0.078)*(1.0-fade),1.0); }`
+  }));
+  ground.rotation.x = -Math.PI/2; S.add(ground);
+  // lab building (Stanford White design, brick)
+  const brick = new THREE.MeshStandardMaterial({color:0x6b3a2c, roughness:0.9});
+  const bld = new THREE.Mesh(new THREE.BoxGeometry(30,9,30), brick); bld.position.set(-48,4.5,-10); bld.castShadow = bld.receiveShadow = true; S.add(bld);
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(31,1,31), new THREE.MeshStandardMaterial({color:0x2a2a2e})); roof.position.set(-48,9.5,-10); S.add(roof);
+  const chim = new THREE.Mesh(new THREE.BoxGeometry(4,10,4), brick); chim.position.set(-48,14,-10); chim.castShadow = true; S.add(chim);
+  const winMat = new THREE.MeshBasicMaterial({color:0xffc870});
+  for (let i=0;i<5;i++){ const wnd = new THREE.Mesh(new THREE.PlaneGeometry(2.5,3.5), winMat); wnd.position.set(-60+i*6,4.5,5.05); S.add(wnd); }
+  // lattice tower: octagonal tapered frame
+  const H = 57, Hd = 47;
+  const steel = new THREE.LineBasicMaterial({color:0x8fa3b8});
+  const lat = new THREE.CylinderGeometry(4.5, 10, Hd, 8, 10, true);
+  const edges = new THREE.LineSegments(new THREE.WireframeGeometry(lat), steel); edges.position.y = Hd/2; S.add(edges);
+  const legGeo = new THREE.CylinderGeometry(0.35,0.5,Hd,6);
+  for (let i=0;i<8;i++){ const a = i/8*Math.PI*2; const leg = new THREE.Mesh(legGeo, new THREE.MeshStandardMaterial({color:0x4a5663, metalness:0.6, roughness:0.5}));
+    const xm = Math.cos(a)*7.25, zm = Math.sin(a)*7.25; leg.position.set(xm, Hd/2, zm);
+    leg.lookAt(Math.cos(a)*4.5, Hd, Math.sin(a)*4.5); leg.rotateX(Math.PI/2); leg.castShadow = true; S.add(leg); }
+  // hemispherical dome, 20.7 m diameter
+  tower.domeMat = new THREE.MeshStandardMaterial({color:0x9aa6b2, metalness:0.9, roughness:0.35, emissive:0x2a40ff, emissiveIntensity:0});
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(10.35, 48, 24, 0, Math.PI*2, 0, Math.PI/2), tower.domeMat);
+  dome.position.y = Hd; dome.castShadow = true; S.add(dome);
+  const domeRib = new THREE.LineSegments(new THREE.WireframeGeometry(new THREE.SphereGeometry(10.45, 16, 8, 0, Math.PI*2, 0, Math.PI/2)), new THREE.LineBasicMaterial({color:0x5b6875}));
+  domeRib.position.y = Hd; S.add(domeRib);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(10.4,0.5,12,64), new THREE.MeshStandardMaterial({color:0x5b6875, metalness:0.8})); ring.rotation.x = Math.PI/2; ring.position.y = Hd; S.add(ring);
+  // receiver mast (moves with distance slider)
+  tower.rx = new THREE.Group();
+  const rxPole = new THREE.Mesh(new THREE.CylinderGeometry(0.3,0.4,14,8), new THREE.MeshStandardMaterial({color:0x6c7a88})); rxPole.position.y = 7; tower.rx.add(rxPole);
+  tower.rxLamp = new THREE.Mesh(new THREE.SphereGeometry(1.4,20,14), new THREE.MeshStandardMaterial({color:0x332a10, emissive:0xffc040, emissiveIntensity:0}));
+  tower.rxLamp.position.y = 15; tower.rx.add(tower.rxLamp); S.add(tower.rx);
+  tower.glow = new THREE.PointLight(0x6688ff, 0, 120, 1.2); tower.glow.position.y = H; S.add(tower.glow);
+}
+function towerModel(){
+  const f = 10 ** (+$('ft').value);
+  const c = 299792458, lam = c/f, h = 57;
+  const hl = h/lam;
+  const Rr = 160*Math.PI**2*Math.min(hl,0.25)**2, eta = Rr/(Rr+5);
+  const dist = +$('dist').value * 1000;
+  const alpha = 1.5e-12*f + 2e-8; // ground-wave loss per metre (illustrative), rises with f
+  const rel = d => Math.sqrt(eta) * Math.exp(-alpha*d) * (1000/d);
+  return {f,lam,hl,Rr,eta,dist,alpha,rel, earth: 40075e3/lam};
+}
+function towerUI(){
+  const m = towerModel();
+  $('o-ft').textContent = fmtF(m.f); $('o-dist').textContent = (m.dist/1000).toFixed(0)+' km';
+  $('r-lam').textContent = fmtL(m.lam);
+  $('r-hl').textContent = m.hl < 1e-3 ? m.hl.toExponential(1) : m.hl.toFixed(3);
+  $('r-rr').textContent = m.Rr < 0.01 ? m.Rr.toExponential(1)+' Ω' : m.Rr.toFixed(2)+' Ω';
+  $('r-eta').textContent = m.eta < 1e-3 ? (m.eta*100).toExponential(1)+' %' : (m.eta*100).toFixed(1)+' %';
+  $('r-earth').textContent = m.earth < 10 ? m.earth.toFixed(2) : m.earth.toFixed(0);
+  const fr = m.rel(m.dist); $('r-field').textContent = fr < 1e-3 ? fr.toExponential(1) : fr.toFixed(3);
+  const schu = [7.83,14.3,20.8,27.3,33.8]; const near = schu.reduce((a,b)=>Math.abs(b-m.f)<Math.abs(a-m.f)?b:a);
+  if (m.f < 50 && Math.abs(near-m.f)/near < 0.06) setStatus($('towerStatus'),'warn','Near the Schumann resonance at '+near+' Hz: λ ≈ one Earth circumference, but the tower is only '+(m.hl*1e6).toFixed(1)+' millionths of a wavelength tall, so almost nothing couples in.');
+  else if (m.hl < 0.02) setStatus($('towerStatus'),'bad','Electrically short: the tower is '+(m.hl*100).toFixed(m.hl<0.001?4:2)+' % of a wavelength. Most drive power heats the ground instead of radiating.');
+  else if (m.hl < 0.15) setStatus($('towerStatus'),'warn','Short antenna with a capacitive top-hat. Usable for long-wave radio, like the stations that followed Tesla.');
+  else setStatus($('towerStatus'),'ok','Near quarter-wave resonance: the tower radiates efficiently (this is ordinary radio broadcasting).');
+  tower.uni.uK.value = 0.06 + 0.06*$('ft').value;
+  tower.uni.uDamp.value = 0.0015 + 0.0008*$('ft').value;
+  tower.domeMat.emissiveIntensity = 0.15 + 0.8*Math.sqrt(m.eta);
+  tower.glow.intensity = 300*Math.sqrt(m.eta)+40;
+  const vx = 30 + Math.log10(m.dist/1000)/3*300;
+  tower.rx.position.set(vx*0.8, 0, vx*0.6);
+  tower.rxLamp.material.emissiveIntensity = Math.min(3, fr*8);
+  tower.m = m;
+}
+function towerScope(){
+  const m = tower.m; const {g,w,h,dpr} = prepScope($('scopeTower'));
+  const yOf = v => { const lv = Math.log10(Math.max(v,1e-12)); return h*0.08 + (3 - lv)/15*h*0.84; };
+  g.strokeStyle = '#58a6ff'; g.lineWidth = 1.6*dpr; g.beginPath();
+  for (let i=0;i<=200;i++){ const dk = 10 ** (i/200*3); const px = i/200*w; const py = yOf(m.rel(dk*1000)); i ? g.lineTo(px,py) : g.moveTo(px,py); }
+  g.stroke();
+  const xr = Math.log10(m.dist/1000)/3*w; g.fillStyle = '#ffc040'; g.beginPath(); g.arc(xr, yOf(m.rel(m.dist)), 4*dpr, 0, 7); g.fill();
+  g.fillStyle = '#9da7b3'; g.font = (11*dpr)+'px system-ui';
+  g.fillText('1 km', 4*dpr, h-4*dpr); g.fillText('31 km', w/2-14*dpr, h-4*dpr); g.fillText('1000 km', w-46*dpr, h-4*dpr);
+}
+
+/* =============== INDUCTION MOTOR =============== */
+const motor = { scene: new THREE.Scene(), cam:[0.55,0.6,1.45], target:[0,0,0] };
+floorAndLights(motor.scene, 1.5);
+const ms = { on:true, P:4, w:0, ang:0, eang:0 };
+const PHASE_COL = [new THREE.Color(0xf85149), new THREE.Color(0xf2cc60), new THREE.Color(0x58a6ff)];
+{
+  const S = motor.scene;
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(6,6), new THREE.MeshStandardMaterial({color:0x141920, roughness:0.95}));
+  floor.rotation.x = -Math.PI/2; floor.position.y = -0.42; floor.receiveShadow = true; S.add(floor);
+  // the motor axis is the world Y axis turned toward the viewer: everything lives in a group rotated so we look into the bore
+  motor.root = new THREE.Group(); motor.root.rotation.x = Math.PI/2; S.add(motor.root);
+  const sh = new THREE.Shape(); sh.absarc(0,0,0.38,0,Math.PI*2,false);
+  const hole = new THREE.Path(); hole.absarc(0,0,0.25,0,Math.PI*2,true); sh.holes.push(hole);
+  const stator = new THREE.Mesh(new THREE.ExtrudeGeometry(sh,{depth:0.28,bevelEnabled:false,curveSegments:96}), new THREE.MeshStandardMaterial({color:0x5a6570, metalness:0.75, roughness:0.45}));
+  stator.rotation.x = -Math.PI/2; stator.position.y = -0.14; stator.castShadow = true; motor.root.add(stator);
+  // feet
+  for (const x of [-0.25,0.25]){ const ft = new THREE.Mesh(new THREE.BoxGeometry(0.1,0.26,0.1), new THREE.MeshStandardMaterial({color:0x3d4650})); ft.position.set(x,0,0.4); motor.root.add(ft); }
+  motor.coils = new THREE.Group(); motor.root.add(motor.coils);
+  // rotor (squirrel cage)
+  motor.rotor = new THREE.Group(); motor.root.add(motor.rotor);
+  const core = new THREE.Mesh(new THREE.CylinderGeometry(0.2,0.2,0.26,48), new THREE.MeshStandardMaterial({color:0x3a434d, metalness:0.7, roughness:0.5}));
+  core.castShadow = true; motor.rotor.add(core);
+  const alu = new THREE.MeshStandardMaterial({color:0xc9d1d9, metalness:0.9, roughness:0.3});
+  for (let i=0;i<24;i++){ const a = i/24*Math.PI*2; const bar = new THREE.Mesh(new THREE.BoxGeometry(0.022,0.3,0.022), alu); bar.position.set(Math.cos(a)*0.205,0,Math.sin(a)*0.205); bar.rotation.y = -a; motor.rotor.add(bar); }
+  for (const y of [-0.15,0.15]){ const er = new THREE.Mesh(new THREE.TorusGeometry(0.205,0.018,10,48), alu); er.rotation.x = Math.PI/2; er.position.y = y; motor.rotor.add(er); }
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.03,0.03,0.9,24), new THREE.MeshStandardMaterial({color:0xaab4be, metalness:1, roughness:0.2})); motor.rotor.add(shaft);
+  const key = new THREE.Mesh(new THREE.BoxGeometry(0.012,0.12,0.04), new THREE.MeshStandardMaterial({color:0xf2cc60, emissive:0x403000})); key.position.set(0,0.4,0.03); motor.rotor.add(key);
+  // white stripe on rotor face so rotation is visible
+  const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.36,0.004,0.03), new THREE.MeshBasicMaterial({color:0x8a96a3})); stripe.position.y = 0.152; motor.rotor.add(stripe);
+  motor.arrows = new THREE.Group(); motor.root.add(motor.arrows);
+}
+function buildCoils(){
+  motor.coils.clear(); motor.arrows.clear();
+  const p = ms.P/2, n = 6*p; motor.coilList = [];
+  for (let j=0;j<n;j++){
+    const a = j/n*Math.PI*2;
+    const mat = new THREE.MeshStandardMaterial({color:0x6b3a1e, metalness:0.6, roughness:0.4, emissive:0x000000});
+    const c = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.3, Math.min(0.1, 0.9/n*1.0)), mat);
+    // place at mechanical angle a in the bore (root's local XZ plane after its rotation is the view plane)
+    c.position.set(Math.cos(a)*0.235, 0, -Math.sin(a)*0.235); c.rotation.y = a;
+    motor.coils.add(c);
+    motor.coilList.push({mesh:c, phase:[0,2,1,0,2,1][j%6], sign:[1,-1,1,-1,1,-1][j%6]});
+  }
+  for (let i=0;i<p;i++){
+    const arr = new THREE.ArrowHelper(new THREE.Vector3(1,0,0), new THREE.Vector3(0,0.17,0), 0.33, 0xb9a7ff, 0.07, 0.045);
+    arr.userData.off = i/p*Math.PI*2; motor.arrows.add(arr);
+  }
+}
+buildCoils();
+const Tmax = 55, J = 0.06, b = 0.004;
+function motorTorque(s, sm){ if (Math.abs(s) < 1e-6) return 0; return 2*Tmax/(s/sm + sm/s); }
+function motorStep(dt){
+  const f = +$('fm').value, TL = +$('load').value, sm = +$('sm').value;
+  const p = ms.P/2, ws = 2*Math.PI*f/p;
+  const s = (ws - ms.w)/ws;
+  const T = ms.on ? motorTorque(s, sm) : 0;
+  const steps = 20, h = dt/steps;
+  for (let i=0;i<steps;i++){
+    const si = (ws - ms.w)/ws; const Ti = ms.on ? motorTorque(si, sm) : 0;
+    if (ms.w <= 1e-4 && Ti <= TL){ ms.w = 0; continue; }
+    const net = Ti - b*ms.w - TL;
+    ms.w = Math.max(0, ms.w + net/J*h);
+  }
+  const slow = +$('slow').value;
+  ms.ang += ms.w*dt/slow; ms.eang += (ms.on ? 2*Math.PI*f*dt/slow : 0);
+  motor.rotor.rotation.y = ms.ang;
+  for (const c of motor.coilList){
+    const i = c.sign*Math.cos(ms.eang - c.phase*2*Math.PI/3) * (ms.on?1:0);
+    c.mesh.material.emissive.copy(PHASE_COL[c.phase]).multiplyScalar(Math.max(0,i)*0.9);
+    c.mesh.material.color.setHex(i < 0 ? 0x2a2f3a : 0x6b3a1e);
+  }
+  motor.arrows.visible = ms.on;
+  for (const a of motor.arrows.children){ const th = ms.eang/p + a.userData.off; a.setDirection(new THREE.Vector3(Math.cos(th),0,-Math.sin(th))); }
+  motor.state = {f,TL,sm,p,ws,s,T};
+}
+function motorUI(){
+  const st = motor.state; if (!st) return;
+  $('o-fm').textContent = st.f.toFixed(1)+' Hz'; $('o-load').textContent = st.TL.toFixed(1)+' N·m';
+  $('o-sm').textContent = st.sm.toFixed(2); $('o-slow').textContent = '1/'+$('slow').value+'×';
+  const ns = 60*st.f/st.p, nr = ms.w*60/(2*Math.PI);
+  $('r-ns').textContent = ns.toFixed(0)+' rpm'; $('r-nr').textContent = nr.toFixed(0)+' rpm';
+  $('r-slip').textContent = (st.s*100).toFixed(1)+' %'; $('r-tq').textContent = st.T.toFixed(1)+' N·m';
+  $('r-fr').textContent = (st.s*st.f).toFixed(2)+' Hz'; $('r-pw').textContent = (Math.max(0,st.T*ms.w)/1000).toFixed(2)+' kW';
+  if (!ms.on) setStatus($('motorStatus'),'warn','Power off: the rotor coasts down against friction and load.');
+  else if (ms.w < 0.5 && st.TL >= motorTorque(1, st.sm)) setStatus($('motorStatus'),'bad','Stalled: load exceeds starting torque ('+motorTorque(1,st.sm).toFixed(1)+' N·m). Reduce load or raise rotor resistance.');
+  else if (st.s > st.sm) setStatus($('motorStatus'),'warn','Accelerating or overloaded (slip above breakdown slip). Operation here is unstable.');
+  else setStatus($('motorStatus'),'ok','Running stably at '+(st.s*100).toFixed(1)+' % slip, just behind the rotating field.');
+}
+function motorScope(){
+  const st = motor.state; if (!st) return; const {g,w,h,dpr} = prepScope($('scopeMotor'));
+  const ymax = 65, X = v => v*w, Y = T => h - 8*dpr - T/ymax*(h-16*dpr);
+  g.strokeStyle = '#b9a7ff'; g.lineWidth = 1.6*dpr; g.beginPath();
+  for (let i=0;i<=200;i++){ const x = i/200; const s = 1 - x; const T = motorTorque(Math.max(s,1e-4), st.sm); i ? g.lineTo(X(x),Y(T)) : g.moveTo(X(x),Y(T)); }
+  g.stroke();
+  g.strokeStyle = '#6e7681'; g.setLineDash([4*dpr,4*dpr]); g.beginPath(); g.moveTo(0,Y(st.TL)); g.lineTo(w,Y(st.TL)); g.stroke(); g.setLineDash([]);
+  const x = Math.min(1, ms.w/st.ws); g.fillStyle = '#3fb950'; g.beginPath(); g.arc(X(x), Y(Math.max(0,st.T)), 4*dpr, 0, 7); g.fill();
+  g.fillStyle = '#9da7b3'; g.font = (11*dpr)+'px system-ui'; g.fillText('0 rpm', 4*dpr, h-4*dpr); g.fillText('nₛ', w-16*dpr, h-4*dpr); g.fillText(ymax+' N·m', 4*dpr, 12*dpr);
+}
+
+/* =============== APP WIRING =============== */
+const stations = { coil, tower, motor };
+let active = 'coil';
+function setTab(name){
+  active = name;
+  document.querySelectorAll('.tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === name));
+  document.querySelectorAll('.panel').forEach(p => p.classList.toggle('on', p.id === 'p-'+name));
+  const st = stations[name]; renderPass.scene = st.scene;
+  const size = name === 'tower' ? 80 : name === 'coil' ? 3 : 1.3;
+  controls.minDistance = size*0.2; controls.maxDistance = size*6; camera.near = size*0.01; camera.far = size*40; camera.updateProjectionMatrix();
+  camera.position.set(...st.cam); controls.target.set(...st.target); controls.update();
+  bloom.strength = name === 'coil' ? 0.8 : name === 'tower' ? 0.55 : 0.35;
+  $('badge').innerHTML = name === 'coil' ? '<b>Visual simulation</b> · simplified high-voltage physics; not an engineering tool' : name === 'tower' ? '<b>Visual simulation</b> · ground ripples drawn at visual scale' : '<b>Visual simulation</b> · rotation shown in slow motion';
+}
+document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => setTab(b.dataset.tab)));
+['turns','c1','top','k','v1'].forEach(id => $(id).addEventListener('input', coilUI));
+$('coilPower').addEventListener('click', e => { cs.on = !cs.on; e.target.textContent = 'Power: '+(cs.on?'ON':'OFF'); e.target.classList.toggle('on', cs.on); coilUI(); });
+$('autotune').addEventListener('click', () => {
+  const C1 = +$('c1').value*1e-9, C2 = +$('top').value*1e-12 + 8e-12;
+  let n = Math.sqrt(30e-3*C2/C1/0.3e-6);
+  if (n < 4 || n > 14){ // adjust capacitor instead
+    n = Math.min(14, Math.max(4, n)); $('turns').value = n;
+    $('c1').value = Math.min(60, Math.max(5, 30e-3*C2/(0.3e-6*n*n)*1e9));
+  } else $('turns').value = n;
+  coilUI();
+});
+['ft','dist'].forEach(id => $(id).addEventListener('input', towerUI));
+document.querySelectorAll('#presets button').forEach(b => b.addEventListener('click', () => { $('ft').value = Math.log10(+b.dataset.f); towerUI(); }));
+document.querySelectorAll('#poles button').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('#poles button').forEach(x => x.classList.toggle('on', x === b));
+  ms.P = +b.dataset.p; buildCoils();
+}));
+$('motorPower').addEventListener('click', e => { ms.on = !ms.on; e.target.textContent = 'Power: '+(ms.on?'ON':'OFF'); e.target.classList.toggle('on', ms.on); });
+
+function resize(){
+  const r = canvas.parentElement.getBoundingClientRect();
+  renderer.setSize(r.width, r.height, false); composer.setSize(r.width, r.height);
+  camera.aspect = r.width / Math.max(1, r.height); camera.updateProjectionMatrix();
+}
+new ResizeObserver(resize).observe(canvas.parentElement);
+coilUI(); towerUI(); setTab('coil'); resize();
+
+const clock = new THREE.Clock(); let uiT = 0;
+function loop(){
+  const dt = Math.min(0.05, clock.getDelta()), t = clock.elapsedTime;
+  motorStep(dt); // motor keeps spinning in the background so its state is continuous
+  if (active === 'coil') coilFrame(t, dt);
+  if (active === 'tower') tower.uni.uTime.value += dt*3.0;
+  uiT += dt;
+  if (uiT > 0.1){ uiT = 0;
+    if (active === 'coil') coilScope();
+    if (active === 'tower') towerScope();
+    if (active === 'motor'){ motorUI(); motorScope(); }
+  }
+  controls.update(); composer.render();
+  requestAnimationFrame(loop);
+}
+window.__lab = { coil, tower, motor, ms, setTab };
+loop();
+</script>
+<script>
+// Lightweight math rendering: KaTeX auto-render from CDN (optional, page works without it)
+(function(){
+  var l=document.createElement('link');l.rel='stylesheet';l.href='https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css';document.head.appendChild(l);
+  var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js';
+  s.onload=function(){var a=document.createElement('script');a.src='https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js';
+    a.onload=function(){renderMathInElement(document.querySelector('aside'),{delimiters:[{left:'\\(',right:'\\)',display:false}],throwOnError:false});};document.head.appendChild(a);};
+  document.head.appendChild(s);
+})();
+</script>
+</body>
+</html>
