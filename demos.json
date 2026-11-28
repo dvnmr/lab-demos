@@ -26,5 +26,12 @@
     "summary": "Stir a Navier–Stokes dye fluid, build a CMS-style dimuon mass spectrum event by event, and watch a quantum wave packet tunnel through a barrier.",
     "category": "Physics",
     "date": "2026-11-27"
+  },
+  {
+    "slug": "high-voltage-lab",
+    "title": "High-Voltage Lab",
+    "summary": "A visual simulation of a tunable spark-gap Tesla coil with coupled-resonator waveforms, a climbing Jacob's ladder arc, and a plasma globe that reacts to your touch.",
+    "category": "Electricity",
+    "date": "2026-11-27"
   }
 ]

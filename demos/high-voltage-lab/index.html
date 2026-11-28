@@ -1,0 +1,477 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>High-Voltage Lab · Interactive Lab Demos</title>
+<meta name="description" content="Visual simulation of a tunable spark-gap Tesla coil, a climbing Jacob's ladder arc, and a touch-reactive plasma globe, with the circuit physics behind each.">
+<style>
+:root{--bg:#0d1117;--card:#161b22;--card2:#1c232c;--line:#30363d;--fg:#e6edf3;--mut:#9da7b3;--acc:#58a6ff;--ok:#3fb950;--warn:#d29922;--bad:#f85149}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font:14px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+a{color:var(--acc)}
+.app{display:grid;grid-template-rows:auto auto 1fr;height:100dvh}
+header{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:10px 16px;border-bottom:1px solid var(--line)}
+header .back{font-size:13px;text-decoration:none;color:var(--mut);white-space:nowrap}
+header .back:hover{color:var(--acc)}
+header h1{font-size:16px;margin:0;font-weight:650}
+header h1 span{color:var(--mut);font-weight:400}
+.tabs{display:flex;gap:4px;margin-left:auto;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:3px}
+.tabs button{all:unset;cursor:pointer;padding:6px 12px;border-radius:7px;color:var(--mut);font-size:13px;white-space:nowrap}
+.tabs button[aria-selected=true]{background:var(--card2);color:var(--fg);box-shadow:inset 0 0 0 1px var(--line)}
+.tabs button:focus-visible,.btn:focus-visible,.seg button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.banner{display:flex;gap:10px;align-items:center;padding:7px 16px;font-size:12.5px;color:#e3b341;background:#d299220f;border-bottom:1px solid #d2992244}
+.banner b{color:var(--warn);white-space:nowrap}
+.body{display:grid;grid-template-columns:1fr 370px;min-height:0}
+.stage{position:relative;min-height:0;overflow:hidden;background:#05070a}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.stage canvas[hidden]{display:none}
+.tag{position:absolute;left:12px;top:12px;font-size:12px;color:var(--mut);background:#0d1117cc;border:1px solid var(--line);border-radius:8px;padding:5px 9px;pointer-events:none;max-width:calc(100% - 24px)}
+aside{border-left:1px solid var(--line);overflow-y:auto;padding:14px 14px 28px;background:var(--card)}
+aside section[hidden]{display:none}
+h2{font-size:15px;margin:0 0 4px}
+.sub{color:var(--mut);font-size:12.5px;margin:0 0 8px}
+.ctl{margin:8px 0}
+.ctl label{display:flex;justify-content:space-between;gap:8px;font-size:12.5px;color:var(--mut);margin-bottom:2px}
+.ctl label output{color:var(--fg);font-variant-numeric:tabular-nums;white-space:nowrap}
+input[type=range]{width:100%;accent-color:var(--acc);height:22px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0;align-items:center}
+.btn{all:unset;cursor:pointer;font-size:12.5px;padding:6px 11px;border:1px solid var(--line);border-radius:8px;background:var(--card2);color:var(--fg)}
+.btn:hover{border-color:var(--acc)}
+.btn.on{border-color:var(--ok);color:var(--ok)}
+.seg{display:flex;flex-wrap:wrap;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{all:unset;cursor:pointer;padding:5px 10px;font-size:12.5px;color:var(--mut)}
+.seg button.on{background:var(--card2);color:var(--fg)}
+.readout{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:8px 0}
+.readout div{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 8px;min-width:0}
+.readout small{display:block;color:var(--mut);font-size:11px}
+.readout span{font-variant-numeric:tabular-nums;font-size:14px;font-weight:600;white-space:nowrap}
+.status{font-size:12.5px;padding:7px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);margin:8px 0}
+.status.ok{border-color:#3fb95066;color:#56d364}.status.warn{border-color:#d2992266;color:#e3b341}.status.bad{border-color:#f8514966;color:#ff7b72}
+.cap{font-size:11.5px;color:var(--mut)}
+details{margin-top:14px;border-top:1px solid var(--line);padding-top:10px}
+summary{cursor:pointer;font-weight:600;font-size:13px}
+details p,details li{color:var(--mut);font-size:12.5px}
+details ul{padding-left:18px;margin:6px 0}
+.safety{margin-top:14px;font-size:12px;color:var(--mut);border:1px solid #f8514955;background:#f851490d;border-radius:8px;padding:8px 10px}
+.safety b{color:var(--bad)}
+@media (max-width:880px){
+  .app{height:auto;min-height:100dvh}
+  .body{grid-template-columns:1fr}
+  .stage{height:64vh;min-height:320px}
+  aside{border-left:0;border-top:1px solid var(--line);overflow:visible}
+  .tabs{margin-left:0;width:100%}.tabs button{flex:1;text-align:center;padding:6px 4px}
+  .banner{font-size:11.5px;padding:6px 12px}
+}
+</style>
+</head>
+<body>
+<div class="app">
+<header>
+  <a class="back" href="../../">&larr; Back to all demos</a>
+  <h1>High-Voltage Lab <span>· visual simulation</span></h1>
+  <nav class="tabs" role="tablist" aria-label="Apparatus">
+    <button role="tab" data-t="tc" aria-selected="true">Tesla coil</button>
+    <button role="tab" data-t="jl" aria-selected="false">Jacob's ladder</button>
+    <button role="tab" data-t="pg" aria-selected="false">Plasma globe</button>
+  </nav>
+</header>
+<div class="banner" role="note"><b>Visual simulation only.</b><span>Real high-voltage equipment can kill instantly. Build or operate it only under qualified supervision.</span></div>
+<div class="body">
+  <div class="stage" id="stage">
+    <canvas id="cTc" aria-label="Tesla coil scene and resonance waveforms. Drag the grounded target."></canvas>
+    <canvas id="cJl" hidden aria-label="Jacob's ladder. Drag an electrode tip to change the angle."></canvas>
+    <canvas id="cPg" hidden aria-label="Plasma globe. Touch the glass to attract filaments."></canvas>
+    <div class="tag" id="tag">Drag the grounded target sphere toward the coil</div>
+  </div>
+  <aside>
+    <!-- TESLA COIL -->
+    <section id="pTc">
+      <h2>Spark-gap Tesla coil</h2>
+      <p class="sub">Two coupled LC resonators. A neon-sign transformer charges the primary capacitor; when the spark gap fires, energy sloshes into the secondary and the voltage at the toroid soars. Tune the primary tap until both circuits resonate at the same frequency.</p>
+      <div class="ctl"><label>Primary tap (turns) <output id="o-tap"></output></label><input type="range" id="tap" min="4" max="15" step="0.05" value="9"></div>
+      <div class="ctl"><label>Primary capacitor C₁ <output id="o-c1"></output></label><input type="range" id="c1" min="5" max="40" step="0.5" value="20"></div>
+      <div class="ctl"><label>Coupling coefficient k <output id="o-k"></output></label><input type="range" id="k" min="0.05" max="0.3" step="0.005" value="0.14"></div>
+      <div class="ctl"><label>Charging voltage <output id="o-v0"></output></label><input type="range" id="v0" min="6" max="15" step="0.5" value="12"></div>
+      <div class="ctl"><label>Breaks per second <output id="o-bps"></output></label><input type="range" id="bps" min="40" max="400" step="10" value="120"></div>
+      <div class="row"><button class="btn on" id="quench">Gap quenches at first notch</button><button class="btn on" id="fire">Firing</button></div>
+      <div class="status" id="tcStatus"></div>
+      <div class="readout">
+        <div><small>Primary f₁</small><span id="t-f1"></span></div>
+        <div><small>Secondary f₂</small><span id="t-f2"></span></div>
+        <div><small>Peak top voltage</small><span id="t-v2"></span></div>
+        <div><small>Energy transfer</small><span id="t-eff"></span></div>
+        <div><small>Bang energy</small><span id="t-e"></span></div>
+        <div><small>Streamer length</small><span id="t-len"></span></div>
+      </div>
+      <details open><summary>The science</summary>
+        <ul>
+          <li>Each circuit rings at \(f = 1/(2\pi\sqrt{LC})\). The secondary (50 mH, 25 pF including the toroid) sits near 142 kHz; moving the primary tap changes \(L_1 \approx 0.52\,N^2\) µH.</li>
+          <li>The simulation integrates the coupled equations \(L_1\dot i_1 + M\dot i_2 + q_1/C_1 + R_1 i_1 = 0\) and \(M\dot i_1 + L_2\dot i_2 + q_2/C_2 + R_2 i_2 = 0\), with \(M = k\sqrt{L_1L_2}\), using RK4. Energy beats between the two circuits at roughly \(k f\).</li>
+          <li>If the gap stops conducting (quenches) when the primary is empty, the energy stays trapped in the secondary. Ideal transfer gives \(V_2 = V_1\sqrt{C_1/C_2}\), hundreds of kilovolts.</li>
+          <li>Freau's empirical rule estimates spark length \(\approx 1.7\sqrt{P}\) inches for input power P in watts, where \(P = \tfrac12C_1V_0^2\times\) breaks per second. Here it is scaled by the energy-transfer efficiency.</li>
+        </ul>
+      </details>
+    </section>
+
+    <!-- JACOB'S LADDER -->
+    <section id="pJl" hidden>
+      <h2>Jacob's ladder</h2>
+      <p class="sub">An arc strikes across the narrow gap at the bottom of two diverging rods. Hot plasma is buoyant, so the arc climbs and stretches until the supply can no longer sustain it, then it snaps and restarts at the bottom. Drag a rod tip to change the angle.</p>
+      <div class="ctl"><label>Transformer output (RMS) <output id="o-jv"></output></label><input type="range" id="jv" min="5" max="15" step="0.5" value="12"></div>
+      <div class="ctl"><label>Bottom gap <output id="o-jg"></output></label><input type="range" id="jg" min="1.5" max="8" step="0.1" value="4"></div>
+      <div class="ctl"><label>Rod half-angle <output id="o-ja"></output></label><input type="range" id="ja" min="3" max="20" step="0.1" value="12"></div>
+      <div class="ctl"><label>Air draft (+ up, − down) <output id="o-jd"></output></label><input type="range" id="jd" min="-0.6" max="1.2" step="0.05" value="0"></div>
+      <div class="status" id="jlStatus"></div>
+      <div class="readout">
+        <div><small>Arc height</small><span id="j-h"></span></div>
+        <div><small>Arc length</small><span id="j-l"></span></div>
+        <div><small>Arc voltage</small><span id="j-v"></span></div>
+        <div><small>Max sustainable</small><span id="j-max"></span></div>
+        <div><small>Ignition needs / supply peak</small><span id="j-ign"></span></div>
+        <div><small>Climbs per minute</small><span id="j-cpm"></span></div>
+      </div>
+      <details open><summary>The science</summary>
+        <ul>
+          <li>Air breaks down at about 30 kV/cm, so the bottom gap only ignites if the peak voltage \(\sqrt2\,V_{rms}\) exceeds \(30\,\text{kV/cm}\times g\).</li>
+          <li>Once lit, a current-limited arc needs far less field. This model uses \(V_{arc} \approx 0.3\,\text{kV} + 0.6\,\text{kV/cm}\times L\), and the arc survives while that stays below about 80 % of the peak supply voltage.</li>
+          <li>The arc column is roughly 3000 K or more, so buoyancy lifts it at about 1 m/s. Because the rods diverge, the gap is \(s(h) = g + 2h\tan\alpha\), and the bowed arc is longer still.</li>
+          <li>A neon-sign transformer is current-limited (about 30 mA) by magnetic shunts, which is why the arc stays thin and does not draw a short-circuit current.</li>
+        </ul>
+      </details>
+    </section>
+
+    <!-- PLASMA GLOBE -->
+    <section id="pPg" hidden>
+      <h2>Plasma globe</h2>
+      <p class="sub">A small electrode drives about 2–5 kV at around 30 kHz into a low-pressure noble-gas mix. Filaments wander and repel each other; touch the glass and your body's capacitance to ground pulls them toward your finger.</p>
+      <div class="ctl"><label>Drive voltage <output id="o-pv"></output></label><input type="range" id="pv" min="1.5" max="5" step="0.1" value="3"></div>
+      <div class="ctl"><label>Drive frequency <output id="o-pf"></output></label><input type="range" id="pf" min="20" max="40" step="0.5" value="30"></div>
+      <div class="ctl"><label>Gas pressure <output id="o-pp"></output></label><input type="range" id="pp" min="0.1" max="1" step="0.01" value="0.4"></div>
+      <div class="row"><span class="cap">Gas mix</span><div class="seg" id="gas"><button data-g="ne" class="on">Neon + argon</button><button data-g="ar">Argon</button><button data-g="xe">Xenon</button><button data-g="kr">Krypton</button></div></div>
+      <div class="row"><button class="btn" id="touch2">Two-hand touch</button></div>
+      <div class="readout">
+        <div><small>Filaments</small><span id="p-n"></span></div>
+        <div><small>Touching</small><span id="p-t"></span></div>
+        <div><small>Current to finger</small><span id="p-i"></span></div>
+        <div><small>Glass reactance</small><span id="p-x"></span></div>
+      </div>
+      <details open><summary>The science</summary>
+        <ul>
+          <li>The RF field ionises the gas near the electrode. Electron avalanches form conducting channels (filaments) that end on the glass, which acts as a capacitor dielectric.</li>
+          <li>A finger on the glass adds a capacitance \(C \approx 2\) pF to ground, a much lower-impedance path \(X_C = 1/(2\pi fC)\), so current \(I \approx V/X_C = 2\pi fCV\) flows through that spot (about a milliamp) and filaments crowd toward it.</li>
+          <li>Filaments carry like charge and repel each other, which spreads them evenly. Lower pressure gives thicker, more diffuse filaments; higher pressure makes them thinner and more numerous.</li>
+          <li>The colour comes from atomic emission lines: neon glows orange-red, argon violet-blue, xenon pale blue, krypton pale lavender-white.</li>
+        </ul>
+      </details>
+    </section>
+    <div class="safety"><b>Safety:</b> this page draws pictures; it is not a build guide. Tesla coil primaries and neon-sign transformers store and deliver lethal energy, and their arcs ignite fires and emit UV and ozone. Real high-voltage work needs qualified supervision, interlocks, discharge sticks and a proper RF ground.</div>
+  </aside>
+</div>
+</div>
+
+<script>
+(() => {
+'use strict';
+const $ = id => document.getElementById(id);
+const stage = $('stage'), TAU = Math.PI*2;
+let active = 'tc';
+const DPR = () => Math.min(devicePixelRatio || 1, 2);
+function fit(c){ const r = stage.getBoundingClientRect(), d = DPR(); const w = Math.max(10, Math.round(r.width*d)), h = Math.max(10, Math.round(r.height*d)); if (c.width !== w || c.height !== h){ c.width = w; c.height = h; } return [w, h, d]; }
+function bindRange(id, fmt, cb){ const el = $(id), o = $('o-'+id); const f = () => { o.textContent = fmt(+el.value); cb && cb(+el.value); }; el.addEventListener('input', f); f(); return el; }
+function seg(id, cb){ const s = $(id); s.querySelectorAll('button').forEach(b => b.addEventListener('click', () => { s.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); cb(b.dataset); })); }
+const fmtSI = (v, u) => { const a = Math.abs(v); return a >= 1e6 ? (v/1e6).toFixed(2)+' M'+u : a >= 1e3 ? (v/1e3).toFixed(a >= 1e5 ? 0 : 1)+' k'+u : a >= 1 ? v.toFixed(1)+' '+u : a >= 1e-3 ? (v*1e3).toFixed(2)+' m'+u : (v*1e6).toFixed(1)+' µ'+u; };
+const rnd = (a, b) => a + Math.random()*(b - a);
+function setStatus(el, cls, txt){ el.className = 'status '+cls; el.textContent = txt; }
+function bolt(ctx, pts, core, glow, w, d){ // draw electric channel with layered glow
+  if (pts.length < 2) return; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  const path = () => { ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); for (let i=1;i<pts.length;i++) ctx.lineTo(pts[i][0], pts[i][1]); };
+  ctx.globalCompositeOperation = 'lighter';
+  path(); ctx.strokeStyle = glow.replace('A', '0.10'); ctx.lineWidth = w*7*d; ctx.stroke();
+  path(); ctx.strokeStyle = glow.replace('A', '0.30'); ctx.lineWidth = w*2.6*d; ctx.stroke();
+  path(); ctx.strokeStyle = core; ctx.lineWidth = w*0.9*d; ctx.stroke();
+  ctx.globalCompositeOperation = 'source-over'; }
+
+/* ================= TESLA COIL ================= */
+const T = (() => {
+  const st = { tap:9, c1:20e-9, k:0.14, v0:12e3, bps:120, quench:true, fire:true, L2:0.050, C2:25e-12, Q2:140, R1:0.8,
+    target:{x:0.85, y:1.05}, sim:null, bursts:[], lastBang:0, strike:false };
+  const cvs = $('cTc'), ctx = cvs.getContext('2d');
+  const L1 = () => 0.52e-6*st.tap*st.tap;
+  function simulate(){
+    const l1 = L1(), l2 = st.L2, c1 = st.c1, c2 = st.C2, M = st.k*Math.sqrt(l1*l2), det = l1*l2 - M*M;
+    const f2 = 1/(TAU*Math.sqrt(l2*c2)), R2 = TAU*f2*l2/st.Q2, R1 = st.R1;
+    const tEnd = 240e-6, dt = 1/(Math.max(f2, 1/(TAU*Math.sqrt(l1*c1)))*120), n = Math.ceil(tEnd/dt);
+    let s = [c1*st.v0, 0, 0, 0], open = false; const E0 = 0.5*c1*st.v0*st.v0;
+    const out = { t:new Float32Array(n), v2:new Float32Array(n), i1:new Float32Array(n), e1:new Float32Array(n), e2:new Float32Array(n) };
+    const der = (y) => { const [q1, i1, q2, i2] = y;
+      if (open) return [0, 0, i2, (-q2/c2 - R2*i2)/l2];
+      const a = -q1/c1 - R1*i1, b = -q2/c2 - R2*i2; return [i1, (l2*a - M*b)/det, i2, (l1*b - M*a)/det]; };
+    let e1prev = E0, falling = true, notchT = null, maxE2 = 0, maxV2 = 0;
+    for (let k=0;k<n;k++){
+      const a = der(s), b = der(s.map((v, j) => v + a[j]*dt/2)), c = der(s.map((v, j) => v + b[j]*dt/2)), d = der(s.map((v, j) => v + c[j]*dt));
+      s = s.map((v, j) => v + dt/6*(a[j] + 2*b[j] + 2*c[j] + d[j]));
+      const e1 = open ? 0 : 0.5*l1*s[1]*s[1] + s[0]*s[0]/(2*c1), e2 = 0.5*l2*s[3]*s[3] + s[2]*s[2]/(2*c2);
+      // detect first primary energy notch (local minimum of the slowly varying envelope): use e1 below 4% of E0
+      if (!open && st.quench && notchT === null && e1 < 0.04*E0 && k*dt > 2e-6){ notchT = k*dt; open = true; s[0] = 0; s[1] = 0; }
+      out.t[k] = k*dt; out.v2[k] = s[2]/c2; out.i1[k] = open ? 0 : s[1]; out.e1[k] = e1; out.e2[k] = e2;
+      if (e2 > maxE2) maxE2 = e2; if (Math.abs(s[2]/c2) > maxV2) maxV2 = Math.abs(s[2]/c2);
+      e1prev = e1; }
+    const f1 = 1/(TAU*Math.sqrt(l1*c1));
+    st.sim = { ...out, n, tEnd, f1, f2, E0, eff:maxE2/E0, maxV2, notchT, l1 };
+    const P = E0*st.bps; st.P = P;
+    st.len = 1.7*Math.sqrt(P*Math.min(1, st.sim.eff))*0.0254; // metres
+    readouts(); }
+  function readouts(){ const S = st.sim, det = (S.f1 - S.f2)/S.f2*100;
+    $('t-f1').textContent = (S.f1/1e3).toFixed(1)+' kHz'; $('t-f2').textContent = (S.f2/1e3).toFixed(1)+' kHz';
+    $('t-v2').textContent = (S.maxV2/1e3).toFixed(0)+' kV'; $('t-eff').textContent = (S.eff*100).toFixed(0)+' %';
+    $('t-e').textContent = S.E0.toFixed(2)+' J · '+(st.P/1e3 >= 1 ? (st.P/1e3).toFixed(2)+' kW' : st.P.toFixed(0)+' W'); $('t-len').textContent = (st.len*100).toFixed(0)+' cm';
+    const el = $('tcStatus');
+    if (Math.abs(det) < 3) setStatus(el, 'ok', `In tune: primary is ${det >= 0 ? '+' : ''}${det.toFixed(1)} % from the secondary. Most of the energy reaches the toroid.`);
+    else if (Math.abs(det) < 10) setStatus(el, 'warn', `Slightly detuned (${det >= 0 ? '+' : ''}${det.toFixed(1)} %). ${det > 0 ? 'Add' : 'Remove'} a little primary tap to match f₂.`);
+    else setStatus(el, 'bad', `Detuned by ${det >= 0 ? '+' : ''}${det.toFixed(0)} %: the circuits barely exchange energy. ${det > 0 ? 'Increase' : 'Decrease'} the primary tap.`); }
+  // scene geometry (metres): ground y=0 at bottom, coil at x=0
+  function view(w, h, d){ const plotH = Math.max(110*d, h*0.27), sh = h - plotH; const s = Math.min(w/2.6, sh/1.75); return { s, cx:w*0.42, gy:sh - 16*d, plotH, sh }; }
+  function toScene(V, x, y){ return [V.cx + x*V.s, V.gy - y*V.s]; }
+  const TOR = { y:1.06, rx:0.2, ry:0.055 };
+  function genBurst(){
+    const reach = st.len, bs = [], tgt = st.target; st.strike = false;
+    const tx = tgt.x, ty = tgt.y, dxT = Math.abs(tx) - TOR.rx, dist = Math.hypot(Math.max(0, dxT), ty - TOR.y);
+    const nB = 3 + (Math.random()*3|0);
+    if (reach > 0.04 && dist < reach*1.05){ st.strike = true; bs.push(grow([Math.sign(tx)*TOR.rx*0.95, TOR.y], [tx, ty], reach*1.3, true)); }
+    for (let b=0;b<nB;b++){ const side = Math.random() < .5 ? -1 : 1, a = side > 0 ? rnd(-1.2, 1.0) : Math.PI - rnd(-1.0, 1.2);
+      const o = [Math.cos(a) > 0 ? TOR.rx*0.95 : -TOR.rx*0.95, TOR.y + rnd(-.02, .03)]; const L = reach*rnd(0.45, 1);
+      bs.push(grow(o, [o[0] + Math.cos(a)*L, o[1] + Math.sin(a)*L], L, false)); }
+    st.bursts = bs; st.burstT = performance.now(); }
+  function grow(o, goal, L, toGround){ // stochastic branching channel
+    const main = [o.slice()], branches = []; let p = o.slice(), dir = Math.atan2(goal[1] - o[1], goal[0] - o[0]), len = 0; const step = 0.022;
+    while (len < L){ const want = Math.atan2(goal[1] - p[1], goal[0] - p[0]); let da = want - dir; da = Math.atan2(Math.sin(da), Math.cos(da));
+      dir += da*(toGround ? 0.35 : 0.12) + rnd(-0.75, 0.75); p = [p[0] + Math.cos(dir)*step, p[1] + Math.sin(dir)*step]; main.push(p.slice()); len += step;
+      if (p[1] < 0.01) break; if (toGround && Math.hypot(goal[0] - p[0], goal[1] - p[1]) < 0.035){ main.push(goal.slice()); break; }
+      if (Math.random() < 0.09 && len < L*0.8){ let q = p.slice(), bd = dir + rnd(-1.2, 1.2); const br = [q.slice()]; const bl = (L - len)*rnd(0.2, 0.55);
+        for (let s=0;s<bl/step;s++){ bd += rnd(-0.8, 0.8); q = [q[0] + Math.cos(bd)*step, q[1] + Math.sin(bd)*step]; br.push(q.slice()); } branches.push(br); } }
+    return { main, branches, toGround }; }
+  function draw(now){
+    const [w, h, d] = fit(cvs), V = view(w, h, d); T.V = V;
+    const bg = ctx.createLinearGradient(0, 0, 0, V.sh); bg.addColorStop(0, '#05070a'); bg.addColorStop(1, '#0c1016'); ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
+    // floor
+    ctx.fillStyle = '#10151c'; ctx.fillRect(0, V.gy, w, V.sh - V.gy); ctx.strokeStyle = '#30363d'; ctx.lineWidth = d; ctx.beginPath(); ctx.moveTo(0, V.gy); ctx.lineTo(w, V.gy); ctx.stroke();
+    ctx.fillStyle = '#4b5663'; ctx.font = `${10*d}px system-ui`; ctx.textAlign = 'left'; for (let m=-1;m<=2;m+=0.5){ const [x] = toScene(V, m, 0); ctx.fillRect(x, V.gy, 1, 5*d); ctx.fillText(m.toFixed(1)+' m', x + 3*d, V.gy + 13*d); }
+    const glowA = st.fire && st.bursts.length ? Math.max(0, 1 - (now - st.burstT)/120) : 0;
+    // primary pancake (perspective ellipses)
+    const [px, py] = toScene(V, 0, 0.1);
+    for (let n=1;n<=15;n++){ const r = (0.08 + n*0.014)*V.s; const tapped = n <= st.tap; ctx.strokeStyle = tapped ? `rgba(230,150,80,${0.55 + 0.4*glowA})` : '#3a3027'; ctx.lineWidth = 2.2*d; ctx.beginPath(); ctx.ellipse(px, py, r, r*0.22, 0, 0, TAU); ctx.stroke(); }
+    // tap clip marker
+    const tr = (0.08 + st.tap*0.014)*V.s; ctx.fillStyle = '#ffa657'; ctx.beginPath(); ctx.arc(px + tr, py, 4*d, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#9da7b3'; ctx.textAlign = 'left'; ctx.fillText(`tap ${st.tap.toFixed(2)} turns · L₁ = ${(L1()*1e6).toFixed(1)} µH`, px + tr + 8*d, py + 4*d);
+    // base box
+    const [bx0, by0] = toScene(V, -0.32, 0.06), [bx1] = toScene(V, 0.32, 0); ctx.fillStyle = '#161b22'; ctx.fillRect(bx0, by0, bx1 - bx0, V.gy - by0); ctx.strokeStyle = '#30363d'; ctx.strokeRect(bx0, by0, bx1 - bx0, V.gy - by0);
+    // secondary coil
+    const [sx0, sy0] = toScene(V, -0.07, 0.98), [sx1, sy1] = toScene(V, 0.07, 0.12); const sg = ctx.createLinearGradient(sx0, 0, sx1, 0); sg.addColorStop(0, '#5a3a1c'); sg.addColorStop(.45, '#c9864a'); sg.addColorStop(1, '#4a2f17');
+    ctx.fillStyle = sg; ctx.fillRect(sx0, sy0, sx1 - sx0, sy1 - sy0); ctx.strokeStyle = 'rgba(0,0,0,0.25)'; ctx.lineWidth = 1; for (let y=sy0;y<sy1;y+=2.2*d){ ctx.beginPath(); ctx.moveTo(sx0, y); ctx.lineTo(sx1, y); ctx.stroke(); }
+    // toroid
+    const [tx, ty] = toScene(V, 0, TOR.y); const tg = ctx.createRadialGradient(tx - TOR.rx*V.s*0.3, ty - TOR.ry*V.s*0.8, 2, tx, ty, TOR.rx*V.s*1.1); tg.addColorStop(0, '#e8edf2'); tg.addColorStop(.5, '#8a96a3'); tg.addColorStop(1, '#2c333b');
+    ctx.fillStyle = tg; ctx.beginPath(); ctx.ellipse(tx, ty, TOR.rx*V.s, TOR.ry*V.s, 0, 0, TAU); ctx.fill(); ctx.fillStyle = '#0b0f14'; ctx.beginPath(); ctx.ellipse(tx, ty - TOR.ry*V.s*0.25, TOR.rx*V.s*0.35, TOR.ry*V.s*0.3, 0, 0, TAU); ctx.fill();
+    // corona glow
+    if (glowA > 0){ const cg = ctx.createRadialGradient(tx, ty, 0, tx, ty, TOR.rx*V.s*1.8); cg.addColorStop(0, `rgba(180,150,255,${0.25*glowA})`); cg.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = cg; ctx.fillRect(tx - TOR.rx*V.s*2, ty - TOR.rx*V.s*2, TOR.rx*V.s*4, TOR.rx*V.s*4); }
+    // grounded target
+    const [gx, gy] = toScene(V, st.target.x, st.target.y), [, gyb] = toScene(V, 0, 0);
+    ctx.strokeStyle = '#4b5663'; ctx.lineWidth = 3*d; ctx.beginPath(); ctx.moveTo(gx, gy); ctx.lineTo(gx, gyb); ctx.stroke(); ctx.fillStyle = '#2c333b'; ctx.fillRect(gx - 14*d, gyb - 4*d, 28*d, 4*d);
+    const gg = ctx.createRadialGradient(gx - 4*d, gy - 4*d, 1, gx, gy, 12*d); gg.addColorStop(0, '#dfe6ee'); gg.addColorStop(1, '#4b5663'); ctx.fillStyle = gg; ctx.beginPath(); ctx.arc(gx, gy, 10*d, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#9da7b3'; ctx.textAlign = 'center'; ctx.fillText('grounded target', gx, gy - 16*d);
+    // streamers
+    if (st.fire){ const age = now - st.burstT;
+      if (st.bursts.length && age < 140){ const a = 1 - age/140;
+        for (const b of st.bursts){ const pts = b.main.map(p => toScene(V, p[0], p[1]));
+          bolt(ctx, pts, b.toGround ? `rgba(255,255,255,${a})` : `rgba(235,225,255,${0.9*a})`, b.toGround ? 'rgba(200,170,255,A)' : 'rgba(150,120,255,A)', b.toGround ? 2.2 : 1.2, d);
+          for (const br of b.branches) bolt(ctx, br.map(p => toScene(V, p[0], p[1])), `rgba(220,210,255,${0.7*a})`, 'rgba(130,100,240,A)', 0.7, d); } } }
+    // waveform plot
+    const S = st.sim, P0 = 54*d, P1 = w - 14*d, Ty = V.sh + 8*d, Tb = h - 22*d;
+    ctx.fillStyle = '#0d1117'; ctx.fillRect(0, V.sh, w, V.plotH); ctx.strokeStyle = '#30363d'; ctx.beginPath(); ctx.moveTo(0, V.sh + .5); ctx.lineTo(w, V.sh + .5); ctx.stroke();
+    const mid1 = Ty + (Tb - Ty)*0.5, amp = (Tb - Ty)*0.46; const vmax = Math.max(S.maxV2, 1), imax = Math.max(...S.i1.map(Math.abs), 1e-9);
+    ctx.strokeStyle = '#1f262e'; for (let t=0;t<=240;t+=40){ const x = P0 + t/240*(P1 - P0); ctx.beginPath(); ctx.moveTo(x, Ty); ctx.lineTo(x, Tb); ctx.stroke(); ctx.fillStyle = '#6e7681'; ctx.textAlign = 'center'; ctx.fillText(t+' µs', x, h - 8*d); }
+    const tr2 = (arr, sc, col, lw) => { ctx.strokeStyle = col; ctx.lineWidth = lw*d; ctx.beginPath(); const stp = Math.max(1, S.n/((P1 - P0)*1.5)|0); for (let i=0;i<S.n;i+=stp){ const x = P0 + S.t[i]/S.tEnd*(P1 - P0), y = mid1 - arr[i]*sc; i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } ctx.stroke(); };
+    tr2(S.i1, amp/imax, 'rgba(255,166,87,0.85)', 0.9); tr2(S.v2, amp/vmax, 'rgba(165,140,255,0.95)', 0.9);
+    if (S.notchT){ const x = P0 + S.notchT/S.tEnd*(P1 - P0); ctx.strokeStyle = '#3fb950'; ctx.setLineDash([3*d, 3*d]); ctx.beginPath(); ctx.moveTo(x, Ty); ctx.lineTo(x, Tb); ctx.stroke(); ctx.setLineDash([]); ctx.fillStyle = '#3fb950'; ctx.textAlign = 'left'; ctx.fillText('gap quench', x + 4*d, Ty + 10*d); }
+    ctx.font = `${10.5*d}px system-ui`; ctx.textAlign = 'right'; const lx = P1 - 4*d; ctx.fillStyle = '#0d1117cc'; ctx.fillRect(lx - 200*d, Ty - 2*d, 204*d, 16*d);
+    ctx.fillStyle = '#a58cff'; ctx.fillText('— top voltage V₂', lx, Ty + 10*d); ctx.fillStyle = '#ffa657'; ctx.fillText('— primary current i₁', lx - 104*d, Ty + 10*d);
+    ctx.textAlign = 'left'; ctx.fillStyle = '#9da7b3'; ctx.fillText(`±${(vmax/1e3).toFixed(0)} kV`, 6*d, mid1 + 4*d);
+  }
+  function tick(now){ if (st.fire && now - st.lastBang > 1000/Math.min(st.bps, 28)){ st.lastBang = now; genBurst(); } draw(now); }
+  let drag = false;
+  const toWorld = e => { const r = cvs.getBoundingClientRect(), d = DPR(), V = T.V; return [((e.clientX - r.left)*d - V.cx)/V.s, (V.gy - (e.clientY - r.top)*d)/V.s]; };
+  const setT = (x, y) => { const sx = x < 0 ? -1 : 1; st.target.x = sx*Math.max(0.3, Math.min(sx > 0 ? 1.55 : 1.0, Math.abs(x))); st.target.y = Math.max(0.15, Math.min(1.5, y)); };
+  cvs.addEventListener('pointerdown', e => { const [x, y] = toWorld(e); if (y > 0 && y < 1.6){ drag = true; cvs.setPointerCapture(e.pointerId); setT(x, y); } });
+  cvs.addEventListener('pointermove', e => { const [x, y] = toWorld(e); if (!drag){ cvs.style.cursor = Math.hypot(x - st.target.x, y - st.target.y) < 0.12 ? 'grab' : 'default'; return; }
+    setT(x, y); });
+  const up = () => drag = false; cvs.addEventListener('pointerup', up); cvs.addEventListener('pointercancel', up);
+  return { st, simulate, tick };
+})();
+bindRange('tap', v => v.toFixed(2), v => { T.st.tap = v; T.simulate(); });
+bindRange('c1', v => v.toFixed(1)+' nF', v => { T.st.c1 = v*1e-9; T.simulate(); });
+bindRange('k', v => v.toFixed(3), v => { T.st.k = v; T.simulate(); });
+bindRange('v0', v => v.toFixed(1)+' kV', v => { T.st.v0 = v*1e3; T.simulate(); });
+bindRange('bps', v => v+' BPS', v => { T.st.bps = v; T.simulate(); });
+$('quench').addEventListener('click', e => { T.st.quench = !T.st.quench; e.target.classList.toggle('on', T.st.quench); e.target.textContent = T.st.quench ? 'Gap quenches at first notch' : 'Gap never quenches'; T.simulate(); });
+$('fire').addEventListener('click', e => { T.st.fire = !T.st.fire; e.target.classList.toggle('on', T.st.fire); e.target.textContent = T.st.fire ? 'Firing' : 'Off'; });
+
+/* ================= JACOB'S LADDER ================= */
+const J = (() => {
+  const st = { v:12, g:0.4, a:9, draft:0, h:0, alive:true, dead:0, climbs:[], pts:[], len:0, flash:0, rodL:45 };
+  const cvs = $('cJl'), ctx = cvs.getContext('2d');
+  const Eon = 0.6, V0 = 0.3; // kV/cm, kV
+  const vpk = () => st.v*Math.SQRT2, lmax = () => (0.8*vpk() - V0)/Eon, ign = () => 30*st.g;
+  const halfGap = hcm => st.g/2 + hcm*Math.tan(st.a*Math.PI/180);
+  function arcPath(t){ const hc = st.h, s = halfGap(hc), n = 40, bow = 0.22*2*s + 0.6, pts = [];
+    for (let i=0;i<=n;i++){ const u = i/n, x = -s + 2*s*u, env = Math.sin(Math.PI*u);
+      const wob = env*(0.9*Math.sin(u*9 + t*7.3) + 0.6*Math.sin(u*17 - t*11.1) + 0.35*Math.sin(u*31 + t*19)) * (0.25 + 0.04*s) + env*rnd(-0.25, 0.25);
+      pts.push([x, hc + bow*env + wob]); }
+    let L = 0; for (let i=1;i<pts.length;i++) L += Math.hypot(pts[i][0] - pts[i-1][0], pts[i][1] - pts[i-1][1]); return [pts, L]; }
+  function step(dt, t){
+    const can = vpk() > ign();
+    if (!st.alive){ st.dead -= dt; if (st.dead <= 0 && can){ st.alive = true; st.h = 0; st.born = t; } return; }
+    if (!can){ st.alive = false; st.dead = 0.2; return; }
+    const v = 100*(0.95 + st.draft); // cm/s buoyant rise + draft
+    st.h = Math.max(0, st.h + v*dt);
+    const [pts, L] = arcPath(t); st.pts = pts; st.len = L;
+    if (L > lmax() || st.h > st.rodL - 1){ st.alive = false; st.dead = 0.08; st.flash = 1; st.breakPts = pts; st.climbs.push(t); }
+  }
+  function draw(t){
+    const [w, h, d] = fit(cvs); ctx.fillStyle = '#05070a'; ctx.fillRect(0, 0, w, h);
+    const span = Math.max(30, 2*halfGap(st.rodL) + 16), s = Math.min(w/span, (h - 60*d)/(st.rodL + 14)), cx = w/2, by = h - 40*d; J.V = {s, cx, by};
+    const P = (x, y) => [cx + x*s, by - y*s];
+    // floor and base
+    ctx.fillStyle = '#10151c'; ctx.fillRect(0, by + 10*d, w, h); ctx.fillStyle = '#1c232c'; ctx.fillRect(cx - 9*s, by - 1*s, 18*s, 1*s + 10*d);
+    ctx.fillStyle = '#9da7b3'; ctx.font = `${10.5*d}px system-ui`; ctx.textAlign = 'center'; ctx.fillText(`${st.v.toFixed(1)} kV RMS neon-sign transformer, 30 mA`, cx, by + 26*d);
+    // height scale
+    ctx.fillStyle = '#4b5663'; ctx.textAlign = 'right'; for (let y=0;y<=st.rodL;y+=10){ const [, py] = P(0, y); ctx.fillRect(14*d, py, 6*d, 1); ctx.fillText(y+' cm', 50*d, py + 4*d); }
+    // rods
+    for (const sg of [-1, 1]){ const [x0, y0] = P(sg*st.g/2, 0), [x1, y1] = P(sg*halfGap(st.rodL), st.rodL);
+      ctx.strokeStyle = '#6b7480'; ctx.lineWidth = 5*d; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,0.25)'; ctx.lineWidth = 1.2*d; ctx.beginPath(); ctx.moveTo(x0 - 1.5*d, y0); ctx.lineTo(x1 - 1.5*d, y1); ctx.stroke();
+      ctx.fillStyle = '#9da7b3'; ctx.beginPath(); ctx.arc(x1, y1, 6*d, 0, TAU); ctx.fill(); }
+    // max-length guide: height where straight gap reaches lmax
+    const lm = lmax(); if (lm > 0){ const hm = (lm/1.25 - st.g)/(2*Math.tan(st.a*Math.PI/180)); if (hm < st.rodL && hm > 0){ const [, yy] = P(0, hm); ctx.setLineDash([4*d, 4*d]); ctx.strokeStyle = '#f8514955'; ctx.lineWidth = d; ctx.beginPath(); ctx.moveTo(cx - span*s*0.45, yy); ctx.lineTo(cx + span*s*0.45, yy); ctx.stroke(); ctx.setLineDash([]); ctx.fillStyle = '#ff7b72'; ctx.textAlign = 'left'; ctx.fillText('approx. break height', cx + span*s*0.2, yy - 4*d); } }
+    // arc
+    if (st.alive && st.pts.length){ const pts = st.pts.map(p => P(p[0], p[1]));
+      const flick = 0.85 + 0.15*Math.sin(t*120*Math.PI); // 120 Hz flicker of a 60 Hz supply
+      const gl = ctx.createRadialGradient(cx, pts[20][1], 0, cx, pts[20][1], halfGap(st.h)*s*1.4 + 30*d); gl.addColorStop(0, `rgba(170,140,255,${0.25*flick})`); gl.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = gl; ctx.fillRect(0, 0, w, h);
+      bolt(ctx, pts, `rgba(255,250,255,${flick})`, 'rgba(160,130,255,A)', 2.2, d);
+      for (const e of [pts[0], pts[pts.length - 1]]){ const g2 = ctx.createRadialGradient(e[0], e[1], 0, e[0], e[1], 14*d); g2.addColorStop(0, 'rgba(255,240,220,0.9)'); g2.addColorStop(1, 'rgba(255,160,80,0)'); ctx.fillStyle = g2; ctx.beginPath(); ctx.arc(e[0], e[1], 14*d, 0, TAU); ctx.fill(); } }
+    if (st.flash > 0 && st.breakPts){ ctx.globalAlpha = st.flash; bolt(ctx, st.breakPts.map(p => P(p[0], p[1] + 1.5)), 'rgba(255,255,255,0.8)', 'rgba(200,170,255,A)', 3, d); ctx.globalAlpha = 1; st.flash = Math.max(0, st.flash - 0.12); }
+    // hot plume
+    if (st.alive){ ctx.fillStyle = 'rgba(255,180,120,0.03)'; const [, ay] = P(0, st.h); ctx.fillRect(cx - halfGap(st.h)*s, ay - 60*d, 2*halfGap(st.h)*s, 60*d); }
+  }
+  function readouts(t){ const vA = V0 + Eon*st.len;
+    $('j-h').textContent = st.alive ? st.h.toFixed(1)+' cm' : '—'; $('j-l').textContent = st.alive ? st.len.toFixed(1)+' cm' : '—';
+    $('j-v').textContent = st.alive ? vA.toFixed(1)+' kV' : '—'; $('j-max').textContent = lmax().toFixed(1)+' cm';
+    $('j-ign').textContent = ign().toFixed(1)+' / '+vpk().toFixed(1)+' kV pk';
+    st.climbs = st.climbs.filter(c => t - c < 10); $('j-cpm').textContent = st.climbs.length ? (st.climbs.length*6).toFixed(0) : '—';
+    const el = $('jlStatus');
+    if (vpk() <= ign()) setStatus(el, 'bad', `No arc: a ${(st.g*10).toFixed(0)} mm gap needs ${ign().toFixed(1)} kV to break down, but the peak supply is only ${vpk().toFixed(1)} kV. Narrow the gap or raise the voltage.`);
+    else if (st.a < 4.5) setStatus(el, 'warn', 'Rods almost parallel: the arc climbs to the top without stretching much and sits at the tips.');
+    else setStatus(el, 'ok', 'Arc ignites at the bottom, climbs on buoyant hot air, stretches and snaps.'); }
+  let drag = false;
+  const tw = e => { const r = cvs.getBoundingClientRect(), d = DPR(), V = J.V; return [((e.clientX - r.left)*d - V.cx)/V.s, (V.by - (e.clientY - r.top)*d)/V.s]; };
+  cvs.addEventListener('pointerdown', e => { const [x, y] = tw(e); if (y > st.rodL*0.4){ drag = true; cvs.setPointerCapture(e.pointerId); setA(x, y); } });
+  cvs.addEventListener('pointermove', e => { const [x, y] = tw(e); if (drag) setA(x, y); else cvs.style.cursor = y > st.rodL*0.4 ? 'ew-resize' : 'default'; });
+  const up = () => drag = false; cvs.addEventListener('pointerup', up); cvs.addEventListener('pointercancel', up);
+  function setA(x, y){ const a = Math.atan2(Math.abs(x) - st.g/2, Math.max(5, y))*180/Math.PI; const v = Math.max(3, Math.min(20, a)); $('ja').value = v; $('ja').dispatchEvent(new Event('input')); }
+  return { st, step, draw, readouts };
+})();
+bindRange('jv', v => v.toFixed(1)+' kV', v => J.st.v = v);
+bindRange('jg', v => v.toFixed(1)+' mm', v => J.st.g = v/10);
+bindRange('ja', v => v.toFixed(1)+'°', v => J.st.a = v);
+bindRange('jd', v => (v >= 0 ? '+' : '')+v.toFixed(2)+' m/s', v => J.st.draft = v);
+
+/* ================= PLASMA GLOBE ================= */
+const G = (() => {
+  const st = { v:3, f:30, p:0.4, gas:'ne', fil:[], touches:[], two:false, t:0 };
+  const GAS = { ne:{core:[255,200,235], glow:[255,90,140], tip:[255,140,90], name:'neon/argon'}, ar:{core:[230,215,255], glow:[150,90,255], tip:[200,140,255]}, xe:{core:[225,240,255], glow:[90,160,255], tip:[150,200,255]}, kr:{core:[245,240,255], glow:[190,170,255], tip:[235,220,255]} };
+  const cvs = $('cPg'), ctx = cvs.getContext('2d');
+  function count(){ return Math.round(6 + st.v*2.4 + st.p*6); }
+  function sync(){ const n = count(); while (st.fil.length < n) st.fil.push({ a:Math.random()*TAU, va:0, seed:Math.random()*1000, life:rnd(2, 6) }); st.fil.length = n; }
+  function step(dt){
+    st.t += dt; sync(); const F = st.fil, tch = st.touches;
+    for (let i=0;i<F.length;i++){ const f = F[i]; let force = 0;
+      for (let j=0;j<F.length;j++){ if (i === j) continue; let da = f.a - F[j].a; da = Math.atan2(Math.sin(da), Math.cos(da)); force += 0.9*Math.sign(da)*Math.exp(-Math.abs(da)*3.2); }
+      force += Math.sin(st.t*0.6 + f.seed)*0.35 + rnd(-0.8, 0.8);
+      f.locked = null;
+      for (const tp of tch){ let da = tp - f.a; da = Math.atan2(Math.sin(da), Math.cos(da)); if (Math.abs(da) < 1.6){ force += 9*da*Math.exp(-Math.abs(da)); if (Math.abs(da) < 0.12) f.locked = tp; } }
+      f.va = f.va*0.86 + force*dt*3; f.a += f.va*dt*(f.locked !== null ? 0.3 : 1); }
+  }
+  function draw(){
+    const [w, h, d] = fit(cvs); ctx.fillStyle = '#05070a'; ctx.fillRect(0, 0, w, h);
+    const R = Math.min(w, h)*0.4, cx = w/2, cy = h*0.47, r0 = R*0.12; G.V = {cx, cy, R}; const gas = GAS[st.gas];
+    const col = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
+    // base
+    ctx.fillStyle = '#12161c'; ctx.beginPath(); ctx.moveTo(cx - R*0.55, cy + R*0.86); ctx.lineTo(cx + R*0.55, cy + R*0.86); ctx.lineTo(cx + R*0.7, cy + R*1.12); ctx.lineTo(cx - R*0.7, cy + R*1.12); ctx.closePath(); ctx.fill();
+    // inner gas haze
+    const hz = ctx.createRadialGradient(cx, cy, r0, cx, cy, R); hz.addColorStop(0, col(gas.glow, 0.22*st.v/5 + 0.05)); hz.addColorStop(1, col(gas.glow, 0.02)); ctx.fillStyle = hz; ctx.beginPath(); ctx.arc(cx, cy, R, 0, TAU); ctx.fill();
+    // filaments
+    const thick = 1.6 - st.p, jitter = 0.04 + 0.08*(1 - st.p);
+    ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, R*0.985, 0, TAU); ctx.clip();
+    for (const f of st.fil){ const a = f.locked !== null ? f.locked : f.a, n = 26, pts = [];
+      for (let i=0;i<=n;i++){ const u = i/n, r = r0 + (R*0.985 - r0)*u; const off = (Math.sin(u*7 + st.t*3 + f.seed) + 0.6*Math.sin(u*15 - st.t*5.3 + f.seed*2) + rnd(-0.4, 0.4))*jitter*Math.sin(Math.PI*Math.min(1, u*1.2));
+        const aa = a + off; pts.push([cx + Math.cos(aa)*r, cy + Math.sin(aa)*r]); }
+      const strong = f.locked !== null; const g = col(gas.glow, 'A').replace(',A)', ',A)');
+      bolt(ctx, pts, col(strong ? [255, 255, 255] : gas.core, strong ? 1 : 0.8), `rgba(${gas.glow.join(',')},A)`, (strong ? 1.8 : 1)*thick, d);
+      // fork at glass
+      const e = pts[n]; for (let k=-1;k<=1;k+=2){ const fa = a + k*rnd(0.05, 0.16), fp = [[pts[n-3][0], pts[n-3][1]], [cx + Math.cos(fa)*R*0.985, cy + Math.sin(fa)*R*0.985]]; bolt(ctx, fp, col(gas.tip, 0.6), `rgba(${gas.tip.join(',')},A)`, 0.6*thick, d); }
+      const tg = ctx.createRadialGradient(e[0], e[1], 0, e[0], e[1], (strong ? 26 : 12)*d); tg.addColorStop(0, col(gas.tip, strong ? 0.8 : 0.45)); tg.addColorStop(1, col(gas.tip, 0)); ctx.fillStyle = tg; ctx.beginPath(); ctx.arc(e[0], e[1], (strong ? 26 : 12)*d, 0, TAU); ctx.fill(); }
+    ctx.restore();
+    // electrode
+    const eg = ctx.createRadialGradient(cx - r0*0.3, cy - r0*0.3, 1, cx, cy, r0*1.4); eg.addColorStop(0, '#fff'); eg.addColorStop(0.35, col(gas.core, 1)); eg.addColorStop(1, col(gas.glow, 0.1)); ctx.fillStyle = eg; ctx.beginPath(); ctx.arc(cx, cy, r0*1.4, 0, TAU); ctx.fill();
+    ctx.strokeStyle = '#2c333b'; ctx.lineWidth = 5*d; ctx.beginPath(); ctx.moveTo(cx, cy + r0); ctx.lineTo(cx, cy + R*0.86); ctx.stroke();
+    // glass
+    ctx.strokeStyle = 'rgba(200,220,255,0.28)'; ctx.lineWidth = 2*d; ctx.beginPath(); ctx.arc(cx, cy, R, 0, TAU); ctx.stroke();
+    const sh = ctx.createRadialGradient(cx - R*0.45, cy - R*0.5, 0, cx - R*0.45, cy - R*0.5, R*0.5); sh.addColorStop(0, 'rgba(255,255,255,0.12)'); sh.addColorStop(1, 'rgba(255,255,255,0)'); ctx.fillStyle = sh; ctx.beginPath(); ctx.arc(cx, cy, R, 0, TAU); ctx.fill();
+    // fingers
+    for (const tp of st.touches){ const x = cx + Math.cos(tp)*R*1.07, y = cy + Math.sin(tp)*R*1.07; ctx.fillStyle = 'rgba(232,190,160,0.85)'; ctx.beginPath(); ctx.ellipse(x, y, 11*d, 15*d, tp + Math.PI/2, 0, TAU); ctx.fill(); }
+    ctx.fillStyle = '#9da7b3'; ctx.font = `${10.5*d}px system-ui`; ctx.textAlign = 'center'; ctx.fillText(`${st.v.toFixed(1)} kV · ${st.f.toFixed(1)} kHz · ${(st.p*10).toFixed(1)} mbar (illustrative)`, cx, cy + R*1.12 + 18*d);
+  }
+  function readouts(){ const C = 2e-12, X = 1/(TAU*st.f*1e3*C), I = st.v*1e3/X*st.touches.length;
+    $('p-n').textContent = st.fil.length; $('p-t').textContent = st.touches.length ? st.touches.length+' finger'+(st.touches.length > 1 ? 's' : '') : 'no';
+    $('p-i').textContent = st.touches.length ? fmtSI(I, 'A') : '0'; $('p-x').textContent = (X/1e6).toFixed(2)+' MΩ'; }
+  const pointers = new Map();
+  function upd(){ st.touches = [...pointers.values()]; if (st.two) st.touches.push(st.touches.length ? st.touches[0] + Math.PI*0.8 : Math.PI*0.25, Math.PI*0.75); }
+  function angOf(e){ const r = cvs.getBoundingClientRect(), d = DPR(), V = G.V, x = (e.clientX - r.left)*d - V.cx, y = (e.clientY - r.top)*d - V.cy; return [Math.atan2(y, x), Math.hypot(x, y)/V.R]; }
+  cvs.addEventListener('pointerdown', e => { const [a, rr] = angOf(e); if (rr > 0.55 && rr < 1.35){ pointers.set(e.pointerId, a); cvs.setPointerCapture(e.pointerId); upd(); } });
+  cvs.addEventListener('pointermove', e => { const [a, rr] = angOf(e); if (pointers.has(e.pointerId)){ pointers.set(e.pointerId, a); upd(); } else if (e.pointerType === 'mouse'){ cvs.style.cursor = rr > 0.55 && rr < 1.35 ? 'pointer' : 'default'; } });
+  const up = e => { pointers.delete(e.pointerId); upd(); }; cvs.addEventListener('pointerup', up); cvs.addEventListener('pointercancel', up);
+  $('touch2').addEventListener('click', e => { st.two = !st.two; e.target.classList.toggle('on', st.two); upd(); });
+  return { st, step, draw, readouts, sync };
+})();
+bindRange('pv', v => v.toFixed(1)+' kV', v => G.st.v = v);
+bindRange('pf', v => v.toFixed(1)+' kHz', v => G.st.f = v);
+bindRange('pp', v => (v*10).toFixed(1)+' mbar', v => G.st.p = v);
+seg('gas', dd => G.st.gas = dd.g);
+
+/* ================= tabs & loop ================= */
+const TAGS = { tc:'Drag the grounded target sphere toward the coil', jl:'Drag near a rod tip to change the angle', pg:'Touch or drag on the glass' };
+document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => {
+  active = b.dataset.t; document.querySelectorAll('.tabs button').forEach(x => x.setAttribute('aria-selected', x === b));
+  for (const [k, c, p] of [['tc', 'cTc', 'pTc'], ['jl', 'cJl', 'pJl'], ['pg', 'cPg', 'pPg']]){ $(c).hidden = active !== k; $(p).hidden = active !== k; }
+  $('tag').textContent = TAGS[active]; }));
+let last = performance.now(), fr = 0;
+function loop(now){ const dt = Math.min(0.05, (now - last)/1000); last = now; fr++; const t = now/1000;
+  if (active === 'tc') T.tick(now);
+  if (active === 'jl'){ J.step(dt, t); J.draw(t); if (fr % 5 === 0) J.readouts(t); }
+  if (active === 'pg'){ G.step(dt); G.draw(); if (fr % 5 === 0) G.readouts(); }
+  requestAnimationFrame(loop); }
+T.simulate(); J.readouts(0); G.sync(); G.readouts(); requestAnimationFrame(loop);
+window.__hv = { T, J, G };
+})();
+</script>
+<script>
+(function(){
+  var l=document.createElement('link');l.rel='stylesheet';l.href='https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css';document.head.appendChild(l);
+  var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js';
+  s.onload=function(){var a=document.createElement('script');a.src='https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js';
+    a.onload=function(){renderMathInElement(document.querySelector('aside'),{delimiters:[{left:'\\(',right:'\\)',display:false}],throwOnError:false});};document.head.appendChild(a);};
+  document.head.appendChild(s);
+})();
+</script>
+</body>
+</html>
